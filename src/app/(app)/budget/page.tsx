@@ -1,5 +1,7 @@
 "use client";
 
+
+import { t } from "@/i18n";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Loader2, Sparkles, Trash2, Wallet } from "lucide-react";
@@ -52,7 +54,7 @@ export default function BudgetPage() {
   async function save(e: React.FormEvent) {
     e.preventDefault();
     const value = parseAmount(amount);
-    if (value === null) return setError("Entre un montant valide");
+    if (value === null) return setError(t("Entre un montant valide"));
     setSaving(true);
     setError(null);
     try {
@@ -69,7 +71,7 @@ export default function BudgetPage() {
   async function remove() {
     try {
       await store.deleteBudget(period);
-      toast("Budget supprimé");
+      toast(t("Budget supprimé"));
       await load();
     } catch (err) {
       toast(errorMessage(err), "error");
@@ -83,8 +85,8 @@ export default function BudgetPage() {
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-2xl font-bold">Budget</h1>
-        <p className="mt-1 text-base text-ink-muted">Fixe un plafond de dépenses pour protéger ton bénéfice. On te prévient à 80 %.</p>
+        <h1 className="text-2xl font-bold">{t("Budget")}</h1>
+        <p className="mt-1 text-base text-ink-muted">{t("Fixe un plafond de dépenses pour protéger ton bénéfice. On te prévient à 80 %.")}</p>
       </header>
 
       <form onSubmit={save} className="card space-y-4 p-5" noValidate>
@@ -95,7 +97,7 @@ export default function BudgetPage() {
             id="budget"
             inputMode="numeric"
             className="input text-lg font-semibold"
-            placeholder="Ex : 15 000"
+            placeholder={t("Ex : 15 000")}
             value={amount}
             onChange={(e) => setAmount(e.target.value.replace(/[^\d\s]/g, ""))}
           />
@@ -104,10 +106,10 @@ export default function BudgetPage() {
         <div className="flex gap-3">
           <button type="submit" className="btn-primary flex-1" disabled={saving}>
             {saving && <Loader2 size={20} className="animate-spin" />}
-            {current ? "Mettre à jour" : "Enregistrer"}
+            {current ? t("Mettre à jour") : t("Enregistrer")}
           </button>
           {current && (
-            <button type="button" onClick={remove} aria-label="Supprimer ce budget" className="btn border border-line bg-white px-4 text-danger">
+            <button type="button" onClick={remove} aria-label={t("Supprimer ce budget")} className="btn border border-line bg-white px-4 text-danger">
               <Trash2 size={20} />
             </button>
           )}
@@ -115,18 +117,18 @@ export default function BudgetPage() {
       </form>
 
       <section className="space-y-3">
-        <h2 className="text-xl font-semibold">Mes budgets</h2>
+        <h2 className="text-xl font-semibold">{t("Mes budgets")}</h2>
         {sorted.map((b) => (
           <BudgetProgress key={b.id} budget={b} spent={spent[b.period]} />
         ))}
         {!loading && sorted.length === 0 && (
           <div className="card flex items-center gap-3 text-base text-ink-muted">
             <Wallet className="shrink-0 text-ink-faint" />
-            Aucun budget pour l&apos;instant.
+            {t("Aucun budget pour l'instant.")}
           </div>
         )}
         <Link href="/advice" className="flex items-center justify-center gap-2 py-2 text-base font-semibold text-primary-dark">
-          <Sparkles size={18} /> Quel budget me conseilles-tu ?
+          <Sparkles size={18} /> {t("Quel budget me conseilles-tu ?")}
         </Link>
       </section>
     </div>

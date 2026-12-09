@@ -1,5 +1,7 @@
 "use client";
 
+
+import { t } from "@/i18n";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -51,13 +53,13 @@ export default function ClosingPage() {
       const lines: NewTransaction[] = toRecord.map((d) => {
         if (d.diff! > 0) {
           return choices[d.id] === "ventes"
-            ? { type: "vente", amount: d.diff!, wallet: d.id, description: "Ventes non notées (clôture du jour)" }
-            : { type: "apport", amount: d.diff!, wallet: d.id, description: "Écart de caisse en plus (clôture)" };
+            ? { type: "vente", amount: d.diff!, wallet: d.id, description: t("Ventes non notées (clôture du jour)") }
+            : { type: "apport", amount: d.diff!, wallet: d.id, description: t("Écart de caisse en plus (clôture)") };
         }
-        return { type: "depense", amount: -d.diff!, wallet: d.id, category: "ecart_caisse", description: "Manque dans la caisse (clôture du jour)" };
+        return { type: "depense", amount: -d.diff!, wallet: d.id, category: "ecart_caisse", description: t("Manque dans la caisse (clôture du jour)") };
       });
       if (lines.length) await store.addTransactions(lines);
-      toast(lines.length ? "Journée clôturée, caisse ajustée" : "Journée clôturée : ta caisse tombe juste");
+      toast(lines.length ? t("Journée clôturée, caisse ajustée") : t("Journée clôturée : ta caisse tombe juste"));
       router.replace("/dashboard");
     } catch (e) {
       setError(errorMessage(e));
@@ -68,11 +70,11 @@ export default function ClosingPage() {
   return (
     <div className="space-y-5">
       <header className="flex items-center gap-2">
-        <Link href="/dashboard" aria-label="Retour" className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full hover:bg-line/60">
+        <Link href="/dashboard" aria-label={t("Retour")} className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full hover:bg-line/60">
           <ArrowLeft size={24} />
         </Link>
         <div>
-          <h1 className="text-2xl font-bold">Fin de journée</h1>
+          <h1 className="text-2xl font-bold">{t("Fin de journée")}</h1>
           <p className="text-sm text-ink-muted first-letter:uppercase">{formatDayLabel(new Date(), true)}</p>
         </div>
       </header>
@@ -80,15 +82,15 @@ export default function ClosingPage() {
       {today && (
         <div className="card grid grid-cols-3 gap-2 text-center">
           <div>
-            <p className="text-xs text-ink-muted">Ventes</p>
+            <p className="text-xs text-ink-muted">{t("Ventes")}</p>
             <p className="amount whitespace-nowrap text-sm">{formatFCFA(today.ventes, false)}</p>
           </div>
           <div>
-            <p className="text-xs text-ink-muted">Dépenses</p>
+            <p className="text-xs text-ink-muted">{t("Dépenses")}</p>
             <p className="amount whitespace-nowrap text-sm">{formatFCFA(today.charges + today.achatsStock, false)}</p>
           </div>
           <div>
-            <p className="text-xs text-ink-muted">Bénéfice</p>
+            <p className="text-xs text-ink-muted">{t("Bénéfice")}</p>
             <p className={cn("amount whitespace-nowrap text-sm", today.benefice < 0 ? "text-danger" : "text-primary-dark")}>{formatFCFA(today.benefice, false)}</p>
           </div>
         </div>
@@ -96,9 +98,9 @@ export default function ClosingPage() {
 
       <section className="card space-y-4">
         <h2 className="flex items-center gap-2 text-xl font-semibold">
-          <Calculator size={20} className="text-primary" /> Combien as-tu maintenant ?
+          <Calculator size={20} className="text-primary" /> {t("Combien as-tu maintenant ?")}
         </h2>
-        <p className="-mt-2 text-sm text-ink-muted">Compte tes billets et regarde tes soldes MoMo et Orange Money. Laisse vide une poche que tu n&apos;utilises pas.</p>
+        <p className="-mt-2 text-sm text-ink-muted">{t("Compte tes billets et regarde tes soldes MoMo et Orange Money. Laisse vide une poche que tu n'utilises pas.")}</p>
         {!expected ? (
           <div className="flex justify-center py-4 text-ink-muted">
             <Loader2 className="animate-spin" />
@@ -117,7 +119,7 @@ export default function ClosingPage() {
                 <input
                   id={`count-${d.id}`}
                   inputMode="numeric"
-                  placeholder="Compté"
+                  placeholder={t("Compté")}
                   value={counted[d.id]}
                   onChange={(e) => setCounted({ ...counted, [d.id]: e.target.value.replace(/[^\d\s]/g, "") })}
                   className="input h-12 w-36 text-right font-semibold tabular-nums"
@@ -125,12 +127,12 @@ export default function ClosingPage() {
               </div>
               {d.diff === 0 && (
                 <p className="flex items-center gap-1 text-sm font-semibold text-primary-dark">
-                  <CircleCheck size={16} /> La caisse tombe juste
+                  <CircleCheck size={16} /> {t("La caisse tombe juste")}
                 </p>
               )}
               {d.diff !== null && d.diff > 0 && (
                 <div className="rounded-btn bg-primary-light/50 p-3 text-sm">
-                  <p className="font-semibold text-primary-text">Il y a {formatFCFA(d.diff)} de plus que prévu. C&apos;est :</p>
+                  <p className="font-semibold text-primary-text">{t("Il y a")} {formatFCFA(d.diff)} {t("de plus que prévu. C'est :")}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {(["ventes", "ecart"] as Choice[]).map((c) => (
                       <button
@@ -139,7 +141,7 @@ export default function ClosingPage() {
                         onClick={() => setChoices({ ...choices, [d.id]: c })}
                         className={cn("h-9 rounded-full border px-3 font-medium", choices[d.id] === c ? "border-primary bg-white text-primary-text" : "border-line bg-white/60 text-ink-muted")}
                       >
-                        {c === "ventes" ? "Des ventes non notées" : "De l'argent à moi"}
+                        {c === "ventes" ? t("Des ventes non notées") : t("De l'argent à moi")}
                       </button>
                     ))}
                   </div>
@@ -147,7 +149,7 @@ export default function ClosingPage() {
               )}
               {d.diff !== null && d.diff < 0 && (
                 <p className="flex items-start gap-1 rounded-btn bg-secondary-light/60 p-3 text-sm font-semibold text-secondary-text">
-                  <TriangleAlert size={16} className="mt-0.5 shrink-0" /> Il manque {formatFCFA(-d.diff)}. Vérifie si tu as oublié une dépense ou un retrait. Sinon, il sera noté comme écart de caisse.
+                  <TriangleAlert size={16} className="mt-0.5 shrink-0" /> {t("Il manque")} {formatFCFA(-d.diff)}{t(". Vérifie si tu as oublié une dépense ou un retrait. Sinon, il sera noté comme écart de caisse.")}
                 </p>
               )}
             </div>
@@ -159,10 +161,10 @@ export default function ClosingPage() {
 
       <button onClick={validate} disabled={saving || !expected || diffs.every((d) => d.counted === null)} className="btn-primary w-full">
         {saving && <Loader2 size={20} className="animate-spin" />}
-        {toRecord.length ? `Valider et ajuster (${toRecord.length})` : "Valider ma journée"}
+        {toRecord.length ? t("Valider et ajuster ({n})", { n: toRecord.length }) : t("Valider ma journée")}
       </button>
       <p className="text-center text-sm text-ink-faint">
-        Astuce : si tu ne notes pas chaque vente, compte simplement ta caisse le soir. L&apos;écart sera enregistré comme ventes du jour.
+        {t("Astuce : si tu ne notes pas chaque vente, compte simplement ta caisse le soir. L'écart sera enregistré comme ventes du jour.")}
       </p>
     </div>
   );

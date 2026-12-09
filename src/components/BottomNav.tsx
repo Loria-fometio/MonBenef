@@ -1,5 +1,7 @@
 "use client";
 
+
+import { t } from "@/i18n";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Home, List, Plus, User, Wallet } from "lucide-react";
@@ -25,7 +27,7 @@ export function BottomNav() {
             <li key="add" className="flex justify-center">
               <Link
                 href="/add"
-                aria-label="Nouvelle transaction"
+                aria-label={t("Nouvelle transaction")}
                 className="-mt-8 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-white shadow-lg ring-4 ring-app transition-colors hover:bg-primary-dark"
               >
                 <Plus size={28} strokeWidth={2.5} />
@@ -42,7 +44,7 @@ export function BottomNav() {
                 aria-current={active(tab.href) ? "page" : undefined}
               >
                 <tab.icon size={24} />
-                <span>{tab.label}</span>
+                <span>{t(tab.label)}</span>
               </Link>
             </li>
           ),

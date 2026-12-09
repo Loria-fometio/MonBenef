@@ -1,5 +1,7 @@
 "use client";
 
+
+import { t } from "@/i18n";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronRight, MoreHorizontal, Sparkles, TrendingDown, TrendingUp } from "lucide-react";
@@ -66,7 +68,7 @@ export default function DashboardPage() {
     <div className="space-y-6">
       <header>
         <p className="text-sm text-ink-muted first-letter:uppercase">{formatDayLabel(new Date(), true)}</p>
-        <h1 className="text-2xl font-bold">Bonjour {profile?.name}</h1>
+        <h1 className="text-2xl font-bold">{t("Bonjour")} {profile?.name}</h1>
       </header>
 
       <PeriodSelector activePeriod={period} onChange={setPeriod} />
@@ -75,7 +77,7 @@ export default function DashboardPage() {
         <div role="alert" className="card border border-danger/30 text-base text-danger">
           {error}{" "}
           <button className="font-semibold underline" onClick={load}>
-            Réessayer
+            {t("Réessayer")}
           </button>
         </div>
       )}
@@ -86,13 +88,13 @@ export default function DashboardPage() {
 
       <div className="grid grid-cols-3 gap-2">
         <Link href="/add?type=vente" className="btn-primary px-2">
-          <TrendingUp size={20} /> Vente
+          <TrendingUp size={20} /> {t("Vente")}
         </Link>
         <Link href="/add?type=depense" className="btn bg-secondary px-2 text-white hover:bg-secondary-dark">
-          <TrendingDown size={20} /> Dépense
+          <TrendingDown size={20} /> {t("Dépense")}
         </Link>
         <Link href="/add?type=autre" className="btn border border-line bg-white px-2 text-ink">
-          <MoreHorizontal size={20} /> Autre
+          <MoreHorizontal size={20} /> {t("Autre")}
         </Link>
       </div>
 
@@ -103,29 +105,29 @@ export default function DashboardPage() {
           <Sparkles size={20} />
         </span>
         <span className="flex-1">
-          <span className="block text-base font-semibold">Conseils pour mon budget</span>
-          <span className="block text-sm text-ink-muted">Ce que tes chiffres disent, et quoi faire</span>
+          <span className="block text-base font-semibold">{t("Conseils pour mon budget")}</span>
+          <span className="block text-sm text-ink-muted">{t("Ce que tes chiffres disent, et quoi faire")}</span>
         </span>
         <ChevronRight size={20} className="text-ink-faint" />
       </Link>
 
       <section className="card">
-        <h2 className="mb-2 text-xl font-semibold">Évolution du bénéfice</h2>
-        <p className="-mt-1 mb-3 text-sm text-ink-muted">{chartDays} derniers jours · touche une barre pour le détail</p>
+        <h2 className="mb-2 text-xl font-semibold">{t("Évolution du bénéfice")}</h2>
+        <p className="-mt-1 mb-3 text-sm text-ink-muted">{chartDays} {t("derniers jours · touche une barre pour le détail")}</p>
         <BenefitChart data={daily} />
       </section>
 
       <section>
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-xl font-semibold">Dernières opérations</h2>
+          <h2 className="text-xl font-semibold">{t("Dernières opérations")}</h2>
           <Link href="/history" className="flex items-center text-sm font-semibold text-accent">
-            Tout voir <ChevronRight size={18} />
+            {t("Tout voir")} <ChevronRight size={18} />
           </Link>
         </div>
         {recent.length > 0 ? (
           <TransactionList transactions={recent} customerNames={names} />
         ) : (
-          !loading && <p className="card text-center text-base text-ink-muted">Aucune opération pour l&apos;instant. Appuie sur « + » pour commencer.</p>
+          !loading && <p className="card text-center text-base text-ink-muted">{t("Aucune opération pour l'instant. Appuie sur « + » pour commencer.")}</p>
         )}
       </section>
     </div>

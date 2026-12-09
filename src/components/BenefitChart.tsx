@@ -1,5 +1,7 @@
 "use client";
 
+
+import { t } from "@/i18n";
 import { useMemo, useState } from "react";
 import type { DailyPoint } from "@/lib/store";
 import { cn, formatDayLabel, formatFCFA, formatShortDate } from "@/lib/utils";
@@ -47,17 +49,17 @@ export function BenefitChart({ data }: { data: DailyPoint[] }) {
           <>
             <p className="text-sm text-ink-muted first-letter:uppercase">
               {formatDayLabel(activePoint.date, true)}
-              {selected === null && bestIndex >= 0 && " · meilleur jour"}
+              {selected === null && bestIndex >= 0 && t(" · meilleur jour")}
             </p>
             <p className={cn("amount text-lg", activePoint.benefice < 0 ? "text-danger" : "text-ink")}>
               {formatFCFA(activePoint.benefice)}
               <span className="ml-2 text-sm font-normal text-ink-muted">
-                ventes {formatFCFA(activePoint.ventes, false)} · dépenses {formatFCFA(activePoint.depenses, false)}
+                {t("ventes")} {formatFCFA(activePoint.ventes, false)} {t("· dépenses")} {formatFCFA(activePoint.depenses, false)}
               </span>
             </p>
           </>
         ) : (
-          <p className="text-sm text-ink-muted">Pas encore de données. Enregistre ta première vente !</p>
+          <p className="text-sm text-ink-muted">{t("Pas encore de données. Enregistre ta première vente !")}</p>
         )}
       </div>
 
@@ -66,7 +68,7 @@ export function BenefitChart({ data }: { data: DailyPoint[] }) {
         preserveAspectRatio="none"
         className="h-40 w-full touch-manipulation"
         role="img"
-        aria-label={`Bénéfice par jour sur ${n} jours`}
+        aria-label={t("Bénéfice par jour sur {n} jours", { n })}
         onMouseLeave={() => setSelected(null)}
       >
         <line x1={0} x2={width} y1={zeroY} y2={zeroY} stroke="#E5E7EB" strokeWidth={0.4} vectorEffect="non-scaling-stroke" />

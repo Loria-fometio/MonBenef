@@ -1,5 +1,7 @@
 "use client";
 
+
+import { t, plural } from "@/i18n";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, HandCoins, Loader2, MessageCircle, NotebookPen, Phone, UserPlus, X } from "lucide-react";
@@ -53,7 +55,7 @@ export default function CreditPage() {
     e.preventDefault();
     try {
       await store.addCustomer(name, phone);
-      toast(`${name.trim()} ajouté à ton carnet`);
+      toast(t("{name} ajouté à ton carnet", { name: name.trim() }));
       setName("");
       setPhone("");
       setAdding(false);
@@ -69,50 +71,50 @@ export default function CreditPage() {
   return (
     <div className="space-y-5">
       <header className="flex items-center gap-2">
-        <Link href="/dashboard" aria-label="Retour" className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full hover:bg-line/60">
+        <Link href="/dashboard" aria-label={t("Retour")} className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full hover:bg-line/60">
           <ArrowLeft size={24} />
         </Link>
-        <h1 className="text-2xl font-bold">Carnet de crédit</h1>
+        <h1 className="text-2xl font-bold">{t("Carnet de crédit")}</h1>
       </header>
 
       <div className="card border-l-4 border-accent">
         <p className="flex items-center gap-1.5 text-sm text-ink-muted">
-          <NotebookPen size={18} className="text-accent" /> On me doit
+          <NotebookPen size={18} className="text-accent" /> {t("On me doit")}
         </p>
         <p className="amount mt-1 text-[2rem] leading-tight">{formatFCFA(totalOwed)}</p>
         <p className="text-sm text-ink-muted">
-          {debtors.length === 0 ? "Personne ne te doit d'argent." : `${debtors.length} client${debtors.length > 1 ? "s" : ""} avec une dette en cours`}
+          {debtors.length === 0 ? t("Personne ne te doit d'argent.") : plural(debtors.length, "{n} client avec une dette en cours", "{n} clients avec une dette en cours")}
         </p>
       </div>
 
       <div className="grid grid-cols-2 gap-2">
         <Link href="/add?type=vente_credit" className="btn-primary px-2">
-          <NotebookPen size={18} /> Vente à crédit
+          <NotebookPen size={18} /> {t("Vente à crédit")}
         </Link>
         <Link href="/add?type=remboursement_client" className="btn border border-line bg-white px-2 text-ink">
-          <HandCoins size={18} /> Remboursement
+          <HandCoins size={18} /> {t("Remboursement")}
         </Link>
       </div>
 
       {error && (
         <div role="alert" className="card text-danger">
-          {error} <button className="font-semibold underline" onClick={load}>Réessayer</button>
+          {error} <button className="font-semibold underline" onClick={load}>{t("Réessayer")}</button>
         </div>
       )}
 
       <section className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-xl font-semibold">Mes clients</h2>
+          <h2 className="text-xl font-semibold">{t("Mes clients")}</h2>
           <button onClick={() => setAdding((a) => !a)} className="flex items-center gap-1 text-sm font-semibold text-accent">
-            <UserPlus size={18} /> Ajouter
+            <UserPlus size={18} /> {t("Ajouter")}
           </button>
         </div>
 
         {adding && (
           <form onSubmit={addCustomer} className="card space-y-3">
-            <input className="input" placeholder="Nom du client" aria-label="Nom du client" value={name} onChange={(e) => setName(e.target.value)} />
-            <input className="input" placeholder="Téléphone (pour le rappel WhatsApp)" aria-label="Téléphone" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
-            <button className="btn-primary w-full">Ajouter au carnet</button>
+            <input className="input" placeholder={t("Nom du client")} aria-label={t("Nom du client")} value={name} onChange={(e) => setName(e.target.value)} />
+            <input className="input" placeholder={t("Téléphone (pour le rappel WhatsApp)")} aria-label={t("Téléphone")} inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+            <button className="btn-primary w-full">{t("Ajouter au carnet")}</button>
           </form>
         )}
 
@@ -121,7 +123,7 @@ export default function CreditPage() {
             <Loader2 className="animate-spin" />
           </div>
         ) : customers.length === 0 ? (
-          <p className="card text-center text-base text-ink-muted">Ton carnet est vide. Une vente à crédit ajoute le client automatiquement.</p>
+          <p className="card text-center text-base text-ink-muted">{t("Ton carnet est vide. Une vente à crédit ajoute le client automatiquement.")}</p>
         ) : (
           <ul className="divide-y divide-line overflow-hidden rounded-card bg-white shadow-sm">
             {customers.map((c) => {
@@ -135,11 +137,11 @@ export default function CreditPage() {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-base font-semibold">{c.name}</span>
                       <span className={cn("block text-sm", late > 30 ? "font-semibold text-danger" : "text-ink-muted")}>
-                        {c.owed > 0 && c.oldestUnpaid ? `Depuis le ${formatShortDate(new Date(c.oldestUnpaid))} (${late} j)` : "Rien à payer"}
+                        {c.owed > 0 && c.oldestUnpaid ? t("Depuis le {date} ({n} j)", { date: formatShortDate(new Date(c.oldestUnpaid)), n: late }) : t("Rien à payer")}
                       </span>
                     </span>
                     <span className={cn("amount whitespace-nowrap", c.owed > 0 ? "text-ink" : "text-primary-dark")}>
-                      {c.owed > 0 ? formatFCFA(c.owed) : c.owed < 0 ? `avance ${formatFCFA(-c.owed, false)}` : "Soldé"}
+                      {c.owed > 0 ? formatFCFA(c.owed) : c.owed < 0 ? t("avance {montant}", { montant: formatFCFA(-c.owed, false) }) : t("Soldé")}
                     </span>
                   </button>
                 </li>
@@ -168,25 +170,25 @@ export default function CreditPage() {
                   </p>
                 )}
               </div>
-              <button onClick={() => setOpen(null)} aria-label="Fermer" className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-line/60">
+              <button onClick={() => setOpen(null)} aria-label={t("Fermer")} className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-line/60">
                 <X size={22} />
               </button>
             </div>
             <div className="card">
-              <p className="text-sm text-ink-muted">Doit encore</p>
+              <p className="text-sm text-ink-muted">{t("Doit encore")}</p>
               <p className="amount text-2xl">{formatFCFA(Math.max(open.owed, 0))}</p>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <Link href="/add?type=remboursement_client" className="btn-primary px-2">
-                <HandCoins size={18} /> Il rembourse
+                <HandCoins size={18} /> {t("Il rembourse")}
               </Link>
               {open.owed > 0 && open.phone ? (
                 <a href={whatsappReminder(open.name, open.phone, formatFCFA(open.owed))} target="_blank" rel="noopener noreferrer" className="btn border border-line bg-white px-2 text-ink">
-                  <MessageCircle size={18} /> Rappel WhatsApp
+                  <MessageCircle size={18} /> {t("Rappel WhatsApp")}
                 </a>
               ) : (
                 <Link href="/add?type=vente_credit" className="btn border border-line bg-white px-2 text-ink">
-                  <NotebookPen size={18} /> Nouveau crédit
+                  <NotebookPen size={18} /> {t("Nouveau crédit")}
                 </Link>
               )}
             </div>

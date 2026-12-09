@@ -1,5 +1,7 @@
 "use client";
 
+
+import { getLang, t } from "@/i18n";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, ArrowLeft, Loader2, PartyPopper, PiggyBank, RefreshCw, Sparkles, TrendingUp, Wallet } from "lucide-react";
@@ -25,7 +27,7 @@ async function askAI(stats: Stats): Promise<Advice | null> {
   if (!token) return null;
   const res = await fetch("/api/advice", {
     method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, "X-Lang": getLang() },
     body: JSON.stringify(stats),
   });
   if (!res.ok) return null;
@@ -74,30 +76,30 @@ export default function AdvicePage() {
   return (
     <div className="space-y-5">
       <header className="flex items-center gap-2">
-        <Link href="/dashboard" aria-label="Retour" className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full hover:bg-line/60">
+        <Link href="/dashboard" aria-label={t("Retour")} className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full hover:bg-line/60">
           <ArrowLeft size={24} />
         </Link>
-        <h1 className="text-2xl font-bold">Mes conseils</h1>
+        <h1 className="text-2xl font-bold">{t("Mes conseils")}</h1>
       </header>
 
       {error && (
         <div role="alert" className="card text-base text-danger">
-          {error} <button className="font-semibold underline" onClick={load}>Réessayer</button>
+          {error} <button className="font-semibold underline" onClick={load}>{t("Réessayer")}</button>
         </div>
       )}
 
       {stats && (
         <div className="grid grid-cols-3 gap-2 text-center">
           <div className="card px-2 py-3">
-            <p className="text-xs text-ink-muted">Ventes 30 j</p>
+            <p className="text-xs text-ink-muted">{t("Ventes 30 j")}</p>
             <p className="amount whitespace-nowrap text-sm">{formatFCFA(stats.ventes, false)}</p>
           </div>
           <div className="card px-2 py-3">
-            <p className="text-xs text-ink-muted">Dépenses 30 j</p>
+            <p className="text-xs text-ink-muted">{t("Dépenses 30 j")}</p>
             <p className="amount whitespace-nowrap text-sm">{formatFCFA(stats.depenses, false)}</p>
           </div>
           <div className="card px-2 py-3">
-            <p className="text-xs text-ink-muted">Bénéfice 30 j</p>
+            <p className="text-xs text-ink-muted">{t("Bénéfice 30 j")}</p>
             <p className={cn("amount whitespace-nowrap text-sm", stats.benefice < 0 ? "text-danger" : "text-primary-dark")}>
               {formatFCFA(stats.benefice, false)}
             </p>
@@ -108,7 +110,7 @@ export default function AdvicePage() {
       {(loading || thinking) && !advice && (
         <div className="card flex items-center gap-3 text-base text-ink-muted">
           <Loader2 className="animate-spin text-primary" />
-          {loading ? "Je regarde tes chiffres…" : "Je prépare tes conseils…"}
+          {loading ? t("Je regarde tes chiffres…") : t("Je prépare tes conseils…")}
         </div>
       )}
 
@@ -116,7 +118,7 @@ export default function AdvicePage() {
         <>
           <div className="card border-l-4 border-primary">
             <p className="flex items-center gap-1.5 text-sm font-semibold text-primary-dark">
-              <Sparkles size={18} /> {source === "ia" ? "Analyse de ton assistant MonBenef" : "Ce que disent tes chiffres"}
+              <Sparkles size={18} /> {source === "ia" ? t("Analyse de ton assistant MonBenef") : t("Ce que disent tes chiffres")}
             </p>
             <p className="mt-1 text-base">{advice.resume}</p>
           </div>
@@ -139,14 +141,14 @@ export default function AdvicePage() {
           </ul>
 
           <button onClick={load} disabled={thinking} className="btn-secondary w-full border border-line bg-white">
-            <RefreshCw size={18} className={thinking ? "animate-spin" : ""} /> Actualiser mes conseils
+            <RefreshCw size={18} className={thinking ? "animate-spin" : ""} /> {t("Actualiser mes conseils")}
           </button>
           <p className="text-center text-sm text-ink-faint">
             {source === "ia"
-              ? "Conseils générés par l'IA à partir de tes montants seulement (pas ton nom ni ton numéro)."
+              ? t("Conseils générés par l'IA à partir de tes montants seulement (pas ton nom ni ton numéro).")
               : isDemoMode
-                ? "Conseils automatiques. L'IA est disponible quand l'appli est reliée à son serveur."
-                : "Conseils automatiques (l'IA n'a pas pu répondre, réessaie plus tard)."}
+                ? t("Conseils automatiques. L'IA est disponible quand l'appli est reliée à son serveur.")
+                : t("Conseils automatiques (l'IA n'a pas pu répondre, réessaie plus tard).")}
           </p>
         </>
       )}

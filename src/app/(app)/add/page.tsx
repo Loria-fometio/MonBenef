@@ -1,5 +1,7 @@
 "use client";
 
+
+import { t as tr } from "@/i18n";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Loader2 } from "lucide-react";
@@ -28,7 +30,7 @@ function AddTransaction() {
         .getTransaction(editId)
         .then((t) => {
           if (!t) {
-            toast("Opération introuvable", "error");
+            toast(tr("Opération introuvable"), "error");
             router.replace("/history");
           } else setEditing(t);
         })
@@ -44,8 +46,8 @@ function AddTransaction() {
         const { start, end } = periodRange(b.period);
         const s = await store.getSummary(start, end);
         const level = budgetLevel(budgetProgress(s.charges + s.achatsStock, b.amount));
-        if (level === "over") toast(`${PERIOD_BUDGET_LABELS[b.period]} dépassé !`, "error");
-        else if (level === "warning") toast("Attention, tu approches de ton budget !", "warning");
+        if (level === "over") toast(tr("{budget} dépassé !", { budget: PERIOD_BUDGET_LABELS[b.period] }), "error");
+        else if (level === "warning") toast(tr("Attention, tu approches de ton budget !"), "warning");
       }
     } catch {
       /* l'alerte budget est secondaire */
@@ -64,7 +66,10 @@ function AddTransaction() {
     }
     const t = lines[0];
     const total = lines.reduce((s, l) => s + l.amount, 0);
-    toast(`C'est noté : ${OPS[t.type].label.toLowerCase()} de ${formatFCFA(total)}` + (lines.length > 1 ? ` (${lines.length} catégories)` : ""));
+    toast(
+      tr("C'est noté : {op} de {montant}", { op: OPS[t.type].label.toLowerCase(), montant: formatFCFA(total) }) +
+        (lines.length > 1 ? tr(" ({n} catégories)", { n: lines.length }) : ""),
+    );
     if (OPS[t.type].profit < 0) await checkBudgets();
     router.replace("/dashboard");
   }
@@ -72,10 +77,10 @@ function AddTransaction() {
   return (
     <div className="space-y-5">
       <header className="flex items-center gap-2">
-        <button onClick={() => router.back()} aria-label="Retour" className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full hover:bg-line/60">
+        <button onClick={() => router.back()} aria-label={tr("Retour")} className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full hover:bg-line/60">
           <ArrowLeft size={24} />
         </button>
-        <h1 className="text-2xl font-bold">{editId ? "Modifier l'opération" : "Nouvelle opération"}</h1>
+        <h1 className="text-2xl font-bold">{editId ? tr("Modifier l'opération") : tr("Nouvelle opération")}</h1>
       </header>
       <div className="card p-5">
         {loading ? (
@@ -96,7 +101,7 @@ function AddTransaction() {
               } catch (e) {
                 throw new Error(errorMessage(e));
               }
-              toast("Opération modifiée");
+              toast(tr("Opération modifiée"));
               router.back();
             }}
           />

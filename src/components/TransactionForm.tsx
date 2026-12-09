@@ -1,5 +1,7 @@
 "use client";
 
+
+import { t } from "@/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, Loader2, MessageCircle, TrendingDown, TrendingUp, UserPlus } from "lucide-react";
 import type { CustomerBalance, NewTransaction, OpType, Transaction, TransactionPatch, Wallet } from "@/types";
@@ -83,16 +85,16 @@ export function TransactionForm({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const value = parseAmount(amount);
-    if (value === null) return setError("Entre un montant valide");
-    if (op.categories && categories.length === 0) return setError("Choisis une catégorie");
+    if (value === null) return setError(t("Entre un montant valide"));
+    if (op.categories && categories.length === 0) return setError(t("Choisis une catégorie"));
     const hasOther = !!op.categories && categories.includes("autre");
-    if (hasOther && !otherDetail.trim()) return setError("Précise la catégorie « Autre » (ex : réparation, cadeau…)");
+    if (hasOther && !otherDetail.trim()) return setError(t("Précise la catégorie « Autre » (ex : réparation, cadeau…)"));
     const detailFor = (c: string | null | undefined) => (c === "autre" ? otherDetail.trim() : null);
-    if (op.needsCustomer && !customerId && !newCustomer?.name.trim()) return setError("Choisis le client");
-    if (type === "transfert" && wallet === toWallet) return setError("Choisis deux poches différentes");
+    if (op.needsCustomer && !customerId && !newCustomer?.name.trim()) return setError(t("Choisis le client"));
+    if (type === "transfert" && wallet === toWallet) return setError(t("Choisis deux poches différentes"));
     const date = selectedDate();
-    if (!date) return setError("Choisis une date valide");
-    if (startOfDay(date) > startOfDay(new Date())) return setError("La date ne peut pas être dans le futur");
+    if (!date) return setError(t("Choisis une date valide"));
+    if (startOfDay(date) > startOfDay(new Date())) return setError(t("La date ne peut pas être dans le futur"));
     const sameDayAsBefore = isEdit && startOfDay(date).getTime() === startOfDay(new Date(editing!.occurred_at)).getTime();
     const when = sameDayAsBefore ? editing!.occurred_at : day === "today" && !isEdit ? undefined : occurredAt(date);
 
@@ -113,9 +115,9 @@ export function TransactionForm({
       // Répartition : la 1re catégorie choisie reçoit le reste
       const [first, ...others] = categories;
       const parts = others.map((c) => ({ c, amount: parseAmount(splits[c] ?? "") }));
-      if (parts.some((p) => p.amount === null)) return setError("Entre le montant de chaque catégorie");
+      if (parts.some((p) => p.amount === null)) return setError(t("Entre le montant de chaque catégorie"));
       const rest = value - parts.reduce((s, p) => s + (p.amount ?? 0), 0);
-      if (rest < 1) return setError("La répartition dépasse le montant total");
+      if (rest < 1) return setError(t("La répartition dépasse le montant total"));
       lines = [
         { ...base, amount: rest, category: first, category_detail: detailFor(first) },
         ...parts.map((p) => ({ ...base, amount: p.amount!, category: p.c, category_detail: detailFor(p.c) })),
@@ -144,29 +146,29 @@ export function TransactionForm({
         });
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Une erreur est survenue. Réessaie.");
+      setError(err instanceof Error ? err.message : t("Une erreur est survenue. Réessaie."));
       setSaving(false);
     }
   }
 
   const OtherIcon = isOther ? OP_ICONS[type] : ChevronDown;
   const submitTone = op.profit > 0 ? "btn-primary" : op.profit < 0 ? "btn bg-secondary text-white hover:bg-secondary-dark" : "btn bg-accent text-white hover:bg-blue-600";
-  const walletLabelText = type === "transfert" ? "De" : op.cash > 0 ? "Argent reçu en" : "Argent sorti de";
+  const walletLabelText = type === "transfert" ? t("De") : op.cash > 0 ? t("Argent reçu en") : t("Argent sorti de");
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5" noValidate>
       {/* ---- Type d'opération ---- */}
       {!isEdit ? (
         <div className="space-y-2">
-          <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Type d'opération">
+          <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={t("Type d'opération")}>
             <TypeButton active={type === "vente"} tone="bg-primary border-primary" onClick={() => chooseType("vente")}>
-              <TrendingUp size={20} /> Vente
+              <TrendingUp size={20} /> {t("Vente")}
             </TypeButton>
             <TypeButton active={type === "depense"} tone="bg-secondary border-secondary" onClick={() => chooseType("depense")}>
-              <TrendingDown size={20} /> Dépense
+              <TrendingDown size={20} /> {t("Dépense")}
             </TypeButton>
             <TypeButton active={isOther} tone="bg-accent border-accent" onClick={() => setShowOthers((s) => !s)} expanded={showOthers}>
-              <OtherIcon size={20} /> {isOther ? op.short : "Autre"}
+              <OtherIcon size={20} /> {isOther ? op.short : t("Autre")}
             </TypeButton>
           </div>
           {showOthers && (
@@ -215,7 +217,7 @@ export function TransactionForm({
       {/* ---- Client (crédit) ---- */}
       {op.needsCustomer && (
         <div>
-          <p className="label">Client</p>
+          <p className="label">{t("Client")}</p>
           <div className="flex flex-wrap gap-2">
             {customers
               .filter((c) => type !== "remboursement_client" || c.owed > 0 || c.id === customerId)
@@ -249,19 +251,19 @@ export function TransactionForm({
                   newCustomer ? "border-primary text-primary-dark" : "border-line text-ink-muted",
                 )}
               >
-                <UserPlus size={16} /> Nouveau client
+                <UserPlus size={16} /> {t("Nouveau client")}
               </button>
             )}
           </div>
           {type === "remboursement_client" && customers.every((c) => c.owed <= 0) && (
-            <p className="mt-2 text-sm text-ink-muted">Personne ne te doit d&apos;argent pour l&apos;instant.</p>
+            <p className="mt-2 text-sm text-ink-muted">{t("Personne ne te doit d'argent pour l'instant.")}</p>
           )}
           {newCustomer && (
             <div className="mt-3 grid grid-cols-2 gap-2">
               <input
                 className="input"
-                placeholder="Nom"
-                aria-label="Nom du client"
+                placeholder={t("Nom")}
+                aria-label={t("Nom du client")}
                 value={newCustomer.name}
                 onChange={(e) => {
                   setNewCustomer({ ...newCustomer, name: e.target.value });
@@ -270,8 +272,8 @@ export function TransactionForm({
               />
               <input
                 className="input"
-                placeholder="Téléphone (facultatif)"
-                aria-label="Téléphone du client"
+                placeholder={t("Téléphone (facultatif)")}
+                aria-label={t("Téléphone du client")}
                 inputMode="tel"
                 value={newCustomer.phone}
                 onChange={(e) => setNewCustomer({ ...newCustomer, phone: e.target.value })}
@@ -280,7 +282,7 @@ export function TransactionForm({
           )}
           {customer && customer.owed > 0 && (
             <p className="mt-2 flex items-center gap-1 text-sm text-ink-muted">
-              <MessageCircle size={16} /> {customer.name} doit encore <span className="amount text-ink">{formatFCFA(customer.owed)}</span>
+              <MessageCircle size={16} /> {customer.name} {t("doit encore")} <span className="amount text-ink">{formatFCFA(customer.owed)}</span>
             </p>
           )}
         </div>
@@ -289,7 +291,7 @@ export function TransactionForm({
       {/* ---- Montant ---- */}
       <div>
         <label htmlFor="amount" className="label">
-          Montant (FCFA)
+          {t("Montant (FCFA)")}
         </label>
         <div className="relative">
           <input
@@ -298,7 +300,7 @@ export function TransactionForm({
             inputMode="numeric"
             pattern="[0-9 ]*"
             autoComplete="off"
-            placeholder="Ex : 2 500"
+            placeholder={t("Ex : 2 500")}
             value={amount}
             onChange={(e) => {
               setAmount(e.target.value.replace(/[^\d\s]/g, ""));
@@ -311,7 +313,7 @@ export function TransactionForm({
         </div>
         <div className="mt-2 flex flex-wrap gap-2">
           {type === "remboursement_client" && customer && customer.owed > 0 && (
-            <QuickChip onClick={() => setAmount(String(customer.owed))}>Tout : {formatFCFA(customer.owed, false)}</QuickChip>
+            <QuickChip onClick={() => setAmount(String(customer.owed))}>{t("Tout :")} {formatFCFA(customer.owed, false)}</QuickChip>
           )}
           {QUICK_AMOUNTS.map((v) => (
             <QuickChip
@@ -330,7 +332,7 @@ export function TransactionForm({
       {/* ---- Catégories (dépense) ---- */}
       {op.categories && (
         <div>
-          <p className="label">{isEdit ? "Catégorie" : "Catégorie (tu peux en choisir plusieurs)"}</p>
+          <p className="label">{isEdit ? t("Catégorie") : t("Catégorie (tu peux en choisir plusieurs)")}</p>
           <CategoryPicker
             categories={EXPENSE_CATEGORIES}
             selected={categories}
@@ -343,14 +345,14 @@ export function TransactionForm({
           {categories.includes("autre") && (
             <div className="mt-3">
               <label htmlFor="other-detail" className="label">
-                C&apos;est quoi, « Autre » ? <span className="text-danger">*</span>
+                {t("C'est quoi, « Autre » ?")} <span className="text-danger">*</span>
               </label>
               <input
                 id="other-detail"
                 className="input"
                 maxLength={40}
                 required
-                placeholder="Ex : réparation de la balance, cadeau client"
+                placeholder={t("Ex : réparation de la balance, cadeau client")}
                 value={otherDetail}
                 onChange={(e) => {
                   setOtherDetail(e.target.value);
@@ -383,8 +385,8 @@ export function TransactionForm({
           </div>
           {type === "transfert" && (
             <div>
-              <p className="label">Vers</p>
-              <Chips label="Vers" options={WALLETS.map((w) => ({ id: w.id, label: <WalletDot color={w.color} text={w.short} /> }))} value={toWallet} onChange={setToWallet} />
+              <p className="label">{t("Vers")}</p>
+              <Chips label={t("Vers")} options={WALLETS.map((w) => ({ id: w.id, label: <WalletDot color={w.color} text={w.short} /> }))} value={toWallet} onChange={setToWallet} />
             </div>
           )}
         </div>
@@ -392,13 +394,13 @@ export function TransactionForm({
 
       {/* ---- Date ---- */}
       <div>
-        <p className="label">Date</p>
+        <p className="label">{t("Date")}</p>
         <Chips
-          label="Date"
+          label={t("Date")}
           options={[
-            { id: "today", label: "Aujourd'hui" },
-            { id: "yesterday", label: "Hier" },
-            { id: "other", label: "Autre date" },
+            { id: "today", label: t("Aujourd'hui") },
+            { id: "yesterday", label: t("Hier") },
+            { id: "other", label: t("Autre date") },
           ]}
           value={day}
           onChange={(d) => {
@@ -409,7 +411,7 @@ export function TransactionForm({
         {day === "other" && (
           <input
             type="date"
-            aria-label="Date de l'opération"
+            aria-label={t("Date de l'opération")}
             className="input mt-2"
             value={otherDate}
             max={toDateInput(new Date())}
@@ -421,13 +423,13 @@ export function TransactionForm({
       {/* ---- Description ---- */}
       <div>
         <label htmlFor="description" className="label">
-          Description (facultatif)
+          {t("Description (facultatif)")}
         </label>
         <input
           id="description"
           className="input"
           maxLength={120}
-          placeholder={type === "vente" ? "Ex : vente du matin" : type === "depense" ? "Ex : 50 plantains chez Mami Rose" : "Ex : " + op.label.toLowerCase()}
+          placeholder={type === "vente" ? t("Ex : vente du matin") : type === "depense" ? t("Ex : 50 plantains chez Mami Rose") : t("Ex : ") + op.label.toLowerCase()}
           value={description}
           onChange={(e) => setDescription(e.target.value)}
         />
@@ -441,7 +443,7 @@ export function TransactionForm({
 
       <button type="submit" disabled={saving} className={cn("w-full", submitTone)}>
         {saving && <Loader2 size={20} className="animate-spin" />}
-        {saving ? "Enregistrement…" : isEdit ? "Enregistrer les modifications" : `Enregistrer ${type === "vente" ? "la vente" : type === "depense" ? "la dépense" : ""}`.trim()}
+        {saving ? t("Enregistrement…") : isEdit ? t("Enregistrer les modifications") : type === "vente" ? t("Enregistrer la vente") : type === "depense" ? t("Enregistrer la dépense") : t("Enregistrer")}
       </button>
     </form>
   );
@@ -513,7 +515,7 @@ function SplitEditor({
 
   return (
     <div className="mt-3 space-y-2 rounded-btn bg-secondary-light/50 p-3">
-      <p className="text-sm font-semibold text-secondary-text">Répartition du montant</p>
+      <p className="text-sm font-semibold text-secondary-text">{t("Répartition du montant")}</p>
       {others.map((id) => (
         <div key={id} className="flex items-center gap-2">
           <label htmlFor={`split-${id}`} className="flex flex-1 items-center gap-2 text-base">
@@ -534,7 +536,7 @@ function SplitEditor({
           <CategoryIcon id={first} size={18} className="text-secondary-dark" />
           <span className="leading-tight">
             {label(first)}
-            <span className="block text-sm text-ink-muted">le reste</span>
+            <span className="block text-sm text-ink-muted">{t("le reste")}</span>
           </span>
         </span>
         <span className={cn("amount w-32 whitespace-nowrap pr-4 text-right", rest !== null && rest < 1 ? "text-danger" : "text-ink")}>

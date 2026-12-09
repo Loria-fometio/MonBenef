@@ -1,5 +1,7 @@
 "use client";
 
+
+import { t, plural } from "@/i18n";
 import { useEffect, useState } from "react";
 import { CloudOff, RefreshCw, CloudUpload } from "lucide-react";
 import { SYNC_EVENT } from "@/lib/offline";
@@ -26,7 +28,7 @@ export function SyncBanner() {
   if (isDemoMode || (s.online && s.pending === 0)) return null;
 
   const n = s.pending;
-  const waiting = n > 0 ? `${n} opération${n > 1 ? "s" : ""} en attente d'envoi` : "";
+  const waiting = n > 0 ? plural(n, "{n} opération en attente d'envoi", "{n} opérations en attente d'envoi") : "";
   return (
     <div
       role="status"
@@ -36,7 +38,7 @@ export function SyncBanner() {
       )}
     >
       {s.online ? <CloudUpload size={16} /> : <CloudOff size={16} />}
-      <span>{s.online ? waiting : `Pas de réseau. Tu peux continuer à noter${n ? ` (${waiting})` : ""}.`}</span>
+      <span>{s.online ? waiting : t("Pas de réseau. Tu peux continuer à noter.") + (n ? ` (${waiting})` : "")}</span>
       {s.online && n > 0 && (
         <button
           type="button"
@@ -45,7 +47,7 @@ export function SyncBanner() {
           className="ml-1 inline-flex items-center gap-1 rounded-full bg-white/70 px-2.5 py-0.5 text-xs font-semibold"
         >
           <RefreshCw size={12} className={cn(s.syncing && "animate-spin")} />
-          {s.syncing ? "Envoi…" : "Envoyer"}
+          {s.syncing ? t("Envoi…") : t("Envoyer")}
         </button>
       )}
     </div>

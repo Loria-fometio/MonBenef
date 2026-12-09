@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import Link from "next/link";
 import { ChevronRight, Wallet as WalletIcon } from "lucide-react";
 import type { Wallet } from "@/types";
@@ -11,7 +12,7 @@ export function WalletCard({ balances, owed }: { balances: Record<Wallet, number
     <section className="card space-y-3">
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="flex items-center gap-1.5 text-xl font-semibold">
-          <WalletIcon size={20} className="text-primary" /> Mon argent
+          <WalletIcon size={20} className="text-primary" /> {t("Mon argent")}
         </h2>
         <p className={cn("amount whitespace-nowrap text-lg", total < 0 ? "text-danger" : "text-ink")}>{formatFCFA(total)}</p>
       </div>
@@ -30,15 +31,15 @@ export function WalletCard({ balances, owed }: { balances: Record<Wallet, number
       <div className="grid grid-cols-2 gap-2">
         <Link href="/credit" className="flex items-center justify-between rounded-btn border border-line px-3 py-2">
           <span>
-            <span className="block text-xs text-ink-muted">On me doit</span>
+            <span className="block text-xs text-ink-muted">{t("On me doit")}</span>
             <span className="amount block whitespace-nowrap text-sm">{formatFCFA(owed)}</span>
           </span>
           <ChevronRight size={18} className="text-ink-faint" />
         </Link>
         <Link href="/closing" className="flex items-center justify-between rounded-btn border border-line px-3 py-2">
           <span>
-            <span className="block text-xs text-ink-muted">Fin de journée</span>
-            <span className="block text-sm font-semibold">Compter ma caisse</span>
+            <span className="block text-xs text-ink-muted">{t("Fin de journée")}</span>
+            <span className="block text-sm font-semibold">{t("Compter ma caisse")}</span>
           </span>
           <ChevronRight size={18} className="text-ink-faint" />
         </Link>

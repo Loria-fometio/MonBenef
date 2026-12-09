@@ -41,12 +41,14 @@ Règles :
 - Si les données sont trop peu nombreuses, dis-le et encourage à tout noter.
 - Ne parle pas de crédit, d'emprunt, d'investissements financiers ni de banque.`;
 
-function userPrompt(stats: Stats) {
-  return `Voici les chiffres de mon commerce (JSON) :\n${JSON.stringify(stats)}\n\nDonne-moi un résumé et 3 ou 4 conseils.`;
+type Lang = "fr" | "en";
+function userPrompt(stats: Stats, lang: Lang) {
+  const langue = lang === "en" ? "\n\nIMPORTANT : écris le résumé et les conseils en anglais simple (English), même ton, en tutoyant (you)." : "";
+  return `Voici les chiffres de mon commerce (JSON) :\n${JSON.stringify(stats)}\n\nDonne-moi un résumé et 3 ou 4 conseils.${langue}`;
 }
 
 /* ---------- Claude (API Anthropic) ---------- */
-async function adviceFromClaude(stats: Stats): Promise<Advice> {
+async function adviceFromClaude(stats: Stats, lang: Lang): Promise<Advice> {
   if (!process.env.ANTHROPIC_API_KEY) throw new AdviceError("ai_not_configured", 503);
   const client = new Anthropic();
   try {
@@ -57,7 +59,7 @@ async function adviceFromClaude(stats: Stats): Promise<Advice> {
       fallbacks: "default",
       output_config: { effort: "low", format: betaZodOutputFormat(AdviceSchema) },
       system: SYSTEM,
-      messages: [{ role: "user", content: userPrompt(stats) }],
+      messages: [{ role: "user", content: userPrompt(stats, lang) }],
     });
     if (response.stop_reason === "refusal" || !response.parsed_output) throw new AdviceError("no_advice", 502);
     return response.parsed_output;
@@ -75,7 +77,12 @@ async function adviceFromClaude(stats: Stats): Promise<Advice> {
 }
 
 /* ---------- OpenRouter (API compatible OpenAI, modèles gratuits possibles) ---------- */
-async function adviceFromOpenRouter(stats: Stats): Promise<Advice> {
+const log = (...args: unknown[]) => console.error("[MonBenef IA]", ...args);
+
+const JSON_HINT = `Réponds UNIQUEMENT avec un objet JSON, sans texte autour, de la forme :
+{"resume": "…", "conseils": [{"titre": "…", "detail": "…", "type": "economie|budget|ventes|alerte|bravo"}]}`;
+
+async function callOpenRouter(stats: Stats, structured: boolean, lang: Lang) {
   const key = process.env.OPENROUTER_API_KEY;
   if (!key) throw new AdviceError("ai_not_configured", 503);
   const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
@@ -87,46 +94,71 @@ async function adviceFromOpenRouter(stats: Stats): Promise<Advice> {
     },
     body: JSON.stringify({
       model: OPENROUTER_MODEL,
-      max_tokens: 2000,
+      max_tokens: 4000,
       messages: [
-        { role: "system", content: SYSTEM },
-        { role: "user", content: userPrompt(stats) },
+        { role: "system", content: `${SYSTEM}\n\n${JSON_HINT}` },
+        { role: "user", content: userPrompt(stats, lang) },
       ],
-      response_format: {
-        type: "json_schema",
-        json_schema: { name: "conseils", strict: true, schema: z.toJSONSchema(AdviceSchema) },
-      },
+      ...(structured
+        ? {
+            response_format: { type: "json_schema", json_schema: { name: "conseils", strict: true, schema: z.toJSONSchema(AdviceSchema) } },
+            provider: { require_parameters: true },
+          }
+        : {}),
     }),
-    signal: AbortSignal.timeout(45_000),
+    signal: AbortSignal.timeout(60_000),
   }).catch((e) => {
-    console.error("OpenRouter injoignable", e);
+    log("OpenRouter injoignable (réseau ou délai dépassé) :", e instanceof Error ? e.message : e);
     throw new AdviceError("ai_error", 502);
   });
-  if (res.status === 429) throw new AdviceError("rate_limited", 429);
-  if (res.status === 401 || res.status === 402) {
-    console.error(`OpenRouter ${res.status} : clé invalide ou crédits insuffisants`);
-    throw new AdviceError("ai_not_configured", 503);
-  }
+
+  const body = await res.text().catch(() => "");
   if (!res.ok) {
-    console.error(`OpenRouter ${res.status}:`, await res.text().catch(() => ""));
-    throw new AdviceError("ai_error", 502);
+    log(`OpenRouter a répondu ${res.status} avec le modèle « ${OPENROUTER_MODEL} » :`, body.slice(0, 600));
+    if (res.status === 401) log("=> Clé OPENROUTER_API_KEY invalide. Vérifie .env.local puis redémarre « npm run dev ».");
+    if (res.status === 402) log("=> Crédits insuffisants pour ce modèle. Choisis un modèle gratuit (OPENROUTER_MODEL=openrouter/free).");
+    if (res.status === 404 && /data policy|privacy/i.test(body))
+      log("=> Active les modèles gratuits dans https://openrouter.ai/settings/privacy (autoriser les fournisseurs gratuits).");
+    if (res.status === 429) throw new AdviceError("rate_limited", 429);
+    if (res.status === 401 || res.status === 402) throw new AdviceError("ai_not_configured", 503);
+    throw new AdviceError(res.status === 400 || res.status === 404 ? "unsupported" : "ai_error", 502);
   }
-  const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+
+  let data: { model?: string; choices?: { message?: { content?: string | null } }[] } = {};
+  try {
+    data = JSON.parse(body);
+  } catch {
+    log("Réponse OpenRouter illisible :", body.slice(0, 300));
+    throw new AdviceError("no_advice", 502);
+  }
   const text = data.choices?.[0]?.message?.content ?? "";
   // Certains modèles gratuits entourent le JSON de texte ou de ```json : on extrait l'objet
-  const json = text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);
   let parsedJson: unknown = null;
   try {
-    parsedJson = JSON.parse(json);
+    parsedJson = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
   } catch {
-    /* JSON invalide : traité juste en dessous */
+    /* traité juste en dessous */
   }
   const parsed = AdviceSchema.safeParse(parsedJson);
   if (!parsed.success) {
-    console.error("Réponse OpenRouter hors format");
+    log(`Réponse hors format du modèle « ${data.model ?? OPENROUTER_MODEL} » :`, text.slice(0, 400) || "(vide)");
     throw new AdviceError("no_advice", 502);
   }
+  console.log(`[MonBenef IA] Conseils générés par ${data.model ?? OPENROUTER_MODEL}`);
   return parsed.data;
+}
+
+async function adviceFromOpenRouter(stats: Stats, lang: Lang): Promise<Advice> {
+  try {
+    return await callOpenRouter(stats, true, lang);
+  } catch (e) {
+    // Beaucoup de modèles gratuits ne gèrent pas le format JSON imposé : on réessaie en le demandant dans le texte
+    if (e instanceof AdviceError && (e.code === "unsupported" || e.code === "no_advice")) {
+      log("Nouvel essai sans format JSON imposé…");
+      return callOpenRouter(stats, false, lang);
+    }
+    throw e;
+  }
 }
 
 export async function POST(req: Request) {
@@ -137,18 +169,29 @@ export async function POST(req: Request) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anon = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
-  if (!url || !anon || !token) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const { data: auth } = await createClient(url, anon).auth.getUser(token);
-  if (!auth.user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!url || !anon || !token) {
+    console.error("[MonBenef IA] Refusé : Supabase non configuré côté serveur ou utilisatrice non connectée");
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+  const { data: auth, error: authError } = await createClient(url, anon).auth.getUser(token);
+  if (!auth.user) {
+    console.error("[MonBenef IA] Refusé : session Supabase invalide", authError?.message ?? "");
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
 
   const parsed = StatsSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "bad_request" }, { status: 400 });
+  if (!parsed.success) {
+    console.error("[MonBenef IA] Chiffres envoyés invalides :", JSON.stringify(parsed.error.issues).slice(0, 500));
+    return NextResponse.json({ error: "bad_request" }, { status: 400 });
+  }
 
+  const lang: Lang = req.headers.get("x-lang") === "en" ? "en" : "fr";
   try {
-    const advice = PROVIDER === "openrouter" ? await adviceFromOpenRouter(parsed.data) : await adviceFromClaude(parsed.data);
+    const advice = PROVIDER === "openrouter" ? await adviceFromOpenRouter(parsed.data, lang) : await adviceFromClaude(parsed.data, lang);
     return NextResponse.json({ advice, provider: PROVIDER });
   } catch (error) {
-    const e = error instanceof AdviceError ? error : new AdviceError("ai_error", 502);
+    if (!(error instanceof AdviceError)) console.error("[MonBenef IA] Erreur inattendue :", error);
+    const e = error instanceof AdviceError ? (error.code === "unsupported" ? new AdviceError("ai_error", 502) : error) : new AdviceError("ai_error", 502);
     return NextResponse.json({ error: e.code }, { status: e.status });
   }
 }

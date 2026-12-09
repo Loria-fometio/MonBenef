@@ -1,5 +1,7 @@
 "use client";
 
+
+import { t as tr } from "@/i18n";
 import { ChevronRight } from "lucide-react";
 import type { Transaction } from "@/types";
 import { OpBadgeIcon } from "@/components/icons";
@@ -33,7 +35,7 @@ export function TransactionList({
           t.type === "depense"
             ? txCategoryLabel(t)
             : t.customer_id
-              ? customerNames[t.customer_id] ?? "Client"
+              ? customerNames[t.customer_id] ?? tr("Client")
               : t.type === "transfert"
                 ? `${walletLabel(t.wallet)} → ${walletLabel(t.to_wallet)}`
                 : t.wallet && t.wallet !== "especes"
@@ -63,7 +65,7 @@ export function TransactionList({
                 type="button"
                 onClick={() => onSelect(t)}
                 className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-app active:bg-app"
-                aria-label={`${op.label} de ${formatFCFA(t.amount)}, options`}
+                aria-label={`${op.label} · ${formatFCFA(t.amount)}`}
               >
                 {content}
                 <ChevronRight size={18} className="-mr-2 shrink-0 text-ink-faint" />

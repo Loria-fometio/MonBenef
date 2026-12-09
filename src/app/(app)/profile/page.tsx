@@ -1,5 +1,8 @@
 "use client";
 
+
+import { t } from "@/i18n";
+import { LangSwitch } from "@/components/LangSwitch";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { LogOut, Mail, Phone, Settings, User } from "lucide-react";
@@ -16,12 +19,12 @@ export default function ProfilePage() {
 
   async function saveName(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim()) return toast("Entre ton nom", "error");
+    if (!name.trim()) return toast(t("Entre ton nom"), "error");
     setSaving(true);
     try {
       await store.updateName(name);
       await refresh();
-      toast("Nom mis à jour");
+      toast(t("Nom mis à jour"));
     } catch (err) {
       toast(errorMessage(err), "error");
     } finally {
@@ -40,7 +43,7 @@ export default function ProfilePage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Profil</h1>
+      <h1 className="text-2xl font-bold">{t("Profil")}</h1>
 
       <div className="card flex items-center gap-4">
         <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary-light text-xl font-bold text-primary-dark">{initials}</div>
@@ -56,22 +59,27 @@ export default function ProfilePage() {
       </div>
 
       <form onSubmit={saveName} className="card space-y-3 p-5">
-        <h2 className="flex items-center gap-2 text-xl font-semibold"><Settings size={20} /> Paramètres</h2>
+        <h2 className="flex items-center gap-2 text-xl font-semibold"><Settings size={20} /> {t("Paramètres")}</h2>
         <div>
-          <label htmlFor="name" className="label">Ton nom</label>
+          <label htmlFor="name" className="label">{t("Ton nom")}</label>
           <div className="relative">
             <User size={20} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint" />
             <input id="name" className="input pl-10" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
         </div>
-        <button className="btn-primary w-full" disabled={saving || name.trim() === profile.name}>Enregistrer</button>
+        <button className="btn-primary w-full" disabled={saving || name.trim() === profile.name}>{t("Enregistrer")}</button>
       </form>
 
+      <div className="card flex items-center justify-between gap-3 p-5">
+        <p className="text-base font-semibold">{t("Langue de l'appli")}</p>
+        <LangSwitch />
+      </div>
+
       <button onClick={logout} className="btn w-full border border-danger/30 bg-white text-danger hover:bg-red-50">
-        <LogOut size={20} /> Me déconnecter
+        <LogOut size={20} /> {t("Me déconnecter")}
       </button>
 
-      <p className="text-center text-sm text-ink-faint">MonBenef v0.1 · MVP{isDemoMode && " · mode démo"}</p>
+      <p className="text-center text-sm text-ink-faint">MonBenef v0.2{isDemoMode && t(" · mode démo")}</p>
     </div>
   );
 }

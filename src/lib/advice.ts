@@ -4,6 +4,7 @@
  */
 import type { Budget, Period, Transaction } from "@/types";
 import { SALE_TYPES, profitEffect, summarize } from "@/lib/ops";
+import { t } from "@/i18n";
 import { addDays, budgetProgress, categoryLabel, doualaParts, formatFCFA, periodRange, startOfDay } from "@/lib/utils";
 
 /* ---------- Statistiques (aucune donnée personnelle : que des montants) ---------- */
@@ -60,10 +61,11 @@ export function computeStats(transactions: Transaction[], budgets: Budget[], onM
   const depensesParCategorie = [...byCat.entries()]
     .sort((a, b) => b[1] - a[1])
     .map(([id, montant]) => ({
-      categorie: id === "__stock" ? "Achats de stock" : id === "__perte" ? "Pertes et invendus" : id.startsWith("autre:") ? id.slice(6) : categoryLabel(id) ?? "Autre",
+      categorie: (id === "__stock" ? "Achats de stock" : id === "__perte" ? "Pertes et invendus" : id.startsWith("autre:") ? id.slice(6) : categoryLabel(id) ?? "Autre").slice(0, 40),
       montant,
       pct: depenses > 0 ? Math.round((montant / depenses) * 100) : 0,
-    }));
+    }))
+    .slice(0, 10);
 
   const dayTotals = new Map<string, number>();
   for (const t of inRange) {
@@ -117,63 +119,77 @@ export function computeStats(transactions: Transaction[], budgets: Budget[], onM
 export function ruleBasedAdvice(s: Stats): Advice {
   const conseils: Advice["conseils"] = [];
   const f = (n: number) => formatFCFA(n);
+  const day = (j: string) => t(j).toLowerCase();
 
   if (s.joursActifs === 0) {
     return {
-      resume: "Tu n'as encore rien enregistré ces 30 derniers jours.",
+      resume: t("Tu n'as encore rien enregistré ces 30 derniers jours."),
       conseils: [
-        { titre: "Note chaque vente", detail: "Après chaque client, appuie sur « + » et tape le montant. En une semaine, tu verras ton vrai bénéfice.", type: "ventes" },
-        { titre: "Note aussi tes achats", detail: "Plantains, huile, charbon, transport : chaque dépense compte. Sans elles, le bénéfice affiché est trop beau.", type: "economie" },
-        { titre: "Fixe un budget", detail: "Dans l'onglet Budget, mets un plafond de dépenses pour la semaine. L'appli te prévient à 80 %.", type: "budget" },
+        { titre: t("Note chaque vente"), detail: t("Après chaque client, appuie sur « + » et tape le montant. En une semaine, tu verras ton vrai bénéfice."), type: "ventes" },
+        { titre: t("Note aussi tes achats"), detail: t("Plantains, huile, charbon, transport : chaque dépense compte. Sans elles, le bénéfice affiché est trop beau."), type: "economie" },
+        { titre: t("Fixe un budget"), detail: t("Dans l'onglet Budget, mets un plafond de dépenses pour la semaine. L'appli te prévient à 80 %."), type: "budget" },
       ],
     };
   }
 
   for (const b of s.budgets) {
+    const periode = t(b.periode);
     if (b.pct >= 100)
-      conseils.push({ titre: `Budget du ${b.periode} dépassé`, detail: `Tu as dépensé ${f(b.depense)} pour un plafond de ${f(b.plafond)}. Évite les achats non urgents jusqu'à la fin du ${b.periode}.`, type: "alerte" });
+      conseils.push({
+        titre: t("Budget du {periode} dépassé", { periode }),
+        detail: t("Tu as dépensé {depense} pour un plafond de {plafond}. Évite les achats non urgents jusqu'à la fin du {periode}.", { depense: f(b.depense), plafond: f(b.plafond), periode }),
+        type: "alerte",
+      });
     else if (b.pct >= 80)
-      conseils.push({ titre: `Budget du ${b.periode} presque atteint`, detail: `Il te reste ${f(b.plafond - b.depense)} (${b.pct} % utilisé). Achète seulement ce qui sert à vendre.`, type: "budget" });
+      conseils.push({
+        titre: t("Budget du {periode} presque atteint", { periode }),
+        detail: t("Il te reste {reste} ({pct} % utilisé). Achète seulement ce qui sert à vendre.", { reste: f(b.plafond - b.depense), pct: b.pct }),
+        type: "budget",
+      });
   }
 
   if (s.benefice < 0) {
-    conseils.push({ titre: "Tu dépenses plus que tu vends", detail: `Sur 30 jours : ventes ${f(s.ventes)}, dépenses ${f(s.depenses)}. Vérifie tes prix ou réduis tes achats.`, type: "alerte" });
+    conseils.push({ titre: t("Tu dépenses plus que tu vends"), detail: t("Sur 30 jours : ventes {ventes}, dépenses {depenses}. Vérifie tes prix ou réduis tes achats.", { ventes: f(s.ventes), depenses: f(s.depenses) }), type: "alerte" });
   } else if (s.margePct !== null && s.margePct < 25) {
-    conseils.push({ titre: "Ta marge est faible", detail: `Tu gardes ${s.margePct} % de ce que tu vends. Une petite hausse de prix (25 ou 50 FCFA par portion) peut beaucoup changer ton bénéfice.`, type: "ventes" });
+    conseils.push({ titre: t("Ta marge est faible"), detail: t("Tu gardes {pct} % de ce que tu vends. Une petite hausse de prix (25 ou 50 FCFA par portion) peut beaucoup changer ton bénéfice.", { pct: s.margePct }), type: "ventes" });
   } else if (s.margePct !== null) {
-    conseils.push({ titre: "Bonne marge, continue", detail: `Tu gardes ${s.margePct} % de ce que tu vends, soit ${f(s.benefice)} de bénéfice en 30 jours. Pense à mettre une partie de côté.`, type: "bravo" });
+    conseils.push({ titre: t("Bonne marge, continue"), detail: t("Tu gardes {pct} % de ce que tu vends, soit {benefice} de bénéfice en 30 jours. Pense à mettre une partie de côté.", { pct: s.margePct, benefice: f(s.benefice) }), type: "bravo" });
   }
 
   if (s.onMeDoit > 0) {
-    conseils.push({ titre: `On te doit ${f(s.onMeDoit)}`, detail: "Ouvre ton carnet de crédit et envoie un rappel WhatsApp aux clients les plus en retard. Évite de faire un nouveau crédit à ceux qui n'ont pas encore payé.", type: "alerte" });
+    conseils.push({ titre: t("On te doit {montant}", { montant: f(s.onMeDoit) }), detail: t("Ouvre ton carnet de crédit et envoie un rappel WhatsApp aux clients les plus en retard. Évite de faire un nouveau crédit à ceux qui n'ont pas encore payé."), type: "alerte" });
   }
   if (s.ventes > 0 && s.retraitsPerso > s.benefice && s.benefice > 0) {
-    conseils.push({ titre: "Tu prends plus que tu gagnes", detail: `En 30 jours, tu as pris ${f(s.retraitsPerso)} pour la maison pour ${f(s.benefice)} de bénéfice. Le reste vient de ton fonds de commerce : fixe-toi un montant maximum par jour.`, type: "alerte" });
+    conseils.push({ titre: t("Tu prends plus que tu gagnes"), detail: t("En 30 jours, tu as pris {retraits} pour la maison pour {benefice} de bénéfice. Le reste vient de ton fonds de commerce : fixe-toi un montant maximum par jour.", { retraits: f(s.retraitsPerso), benefice: f(s.benefice) }), type: "alerte" });
   }
 
   const top = s.depensesParCategorie[0];
   if (top && top.pct >= 50) {
-    conseils.push({ titre: `${top.categorie} : ${top.pct} % des dépenses`, detail: `C'est ton plus gros poste (${f(top.montant)} en 30 jours). Acheter en plus grande quantité ou comparer les vendeurs peut faire baisser ce coût.`, type: "economie" });
+    conseils.push({ titre: t("{categorie} : {pct} % des dépenses", { categorie: t(top.categorie), pct: top.pct }), detail: t("C'est ton plus gros poste ({montant} en 30 jours). Acheter en plus grande quantité ou comparer les vendeurs peut faire baisser ce coût.", { montant: f(top.montant) }), type: "economie" });
   }
 
   if (s.beneficeParJourSemaine.length >= 3) {
     const sorted = [...s.beneficeParJourSemaine].sort((a, b) => b.beneficeMoyen - a.beneficeMoyen);
     const best = sorted[0];
     const worst = sorted[sorted.length - 1];
-    conseils.push({ titre: `Le ${best.jour.toLowerCase()} est ton meilleur jour`, detail: `En moyenne ${f(best.beneficeMoyen)} de bénéfice, contre ${f(worst.beneficeMoyen)} le ${worst.jour.toLowerCase()}. Prépare plus de marchandise le ${best.jour.toLowerCase()}.`, type: "ventes" });
+    conseils.push({
+      titre: t("Le {jour} est ton meilleur jour", { jour: day(best.jour) }),
+      detail: t("En moyenne {best} de bénéfice, contre {worst} le {jourWorst}. Prépare plus de marchandise le {jour}.", { best: f(best.beneficeMoyen), worst: f(worst.beneficeMoyen), jourWorst: day(worst.jour), jour: day(best.jour) }),
+      type: "ventes",
+    });
   }
 
   if (s.budgets.length === 0) {
     const suggestion = Math.round((s.depenses / s.jours) * 7 / 500) * 500;
     if (suggestion > 0)
-      conseils.push({ titre: "Fixe un budget de la semaine", detail: `Tu dépenses environ ${f(suggestion)} par semaine. Mets ce montant comme plafond dans l'onglet Budget pour être prévenue avant de dépasser.`, type: "budget" });
+      conseils.push({ titre: t("Fixe un budget de la semaine"), detail: t("Tu dépenses environ {montant} par semaine. Mets ce montant comme plafond dans l'onglet Budget pour être prévenue avant de dépasser.", { montant: f(suggestion) }), type: "budget" });
   }
 
   const evolution = s.semaineBenefice - s.semainePrecedenteBenefice;
   const resume =
     s.benefice >= 0
-      ? `En 30 jours, tu as gagné ${f(s.benefice)} de bénéfice. ${evolution >= 0 ? "Cette semaine va mieux que la précédente." : "Cette semaine est un peu moins bonne que la précédente."}`
-      : `En 30 jours, tu as perdu ${f(-s.benefice)}. Regardons où part l'argent.`;
+      ? t("En 30 jours, tu as gagné {benefice} de bénéfice.", { benefice: f(s.benefice) }) + " " + t(evolution >= 0 ? "Cette semaine va mieux que la précédente." : "Cette semaine est un peu moins bonne que la précédente.")
+      : t("En 30 jours, tu as perdu {montant}. Regardons où part l'argent.", { montant: f(-s.benefice) });
 
   return { resume, conseils: conseils.slice(0, 4) };
 }

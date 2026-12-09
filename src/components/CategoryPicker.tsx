@@ -1,5 +1,7 @@
 "use client";
 
+
+import { t } from "@/i18n";
 import { Check } from "lucide-react";
 import type { Category } from "@/types";
 import { CategoryIcon } from "@/components/icons";
@@ -18,7 +20,7 @@ export function CategoryPicker({
   single?: boolean;
 }) {
   return (
-    <div role={single ? "radiogroup" : "group"} aria-label="Catégories" className="grid grid-cols-2 gap-2">
+    <div role={single ? "radiogroup" : "group"} aria-label={t("Catégories")} className="grid grid-cols-2 gap-2">
       {categories.map((c) => {
         const on = selected.includes(c.id);
         return (

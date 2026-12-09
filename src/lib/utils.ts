@@ -1,3 +1,4 @@
+import { i18nRecord, i18nFields, locale } from "@/i18n";
 import type { Category, Period } from "@/types";
 
 export function cn(...classes: (string | false | null | undefined)[]) {
@@ -84,7 +85,7 @@ export function toDateInput(date: Date): string {
 const TZ = "Africa/Douala";
 
 export function formatDateTime(iso: string): string {
-  return new Intl.DateTimeFormat("fr-FR", {
+  return new Intl.DateTimeFormat(locale(), {
     timeZone: TZ,
     day: "numeric",
     month: "short",
@@ -94,14 +95,14 @@ export function formatDateTime(iso: string): string {
 }
 
 export function formatDayLabel(date: Date, long = false): string {
-  return new Intl.DateTimeFormat("fr-FR", {
+  return new Intl.DateTimeFormat(locale(), {
     timeZone: TZ,
     ...(long ? { weekday: "long", day: "numeric", month: "long" } : { weekday: "short" }),
   }).format(date);
 }
 
 export function formatShortDate(date: Date): string {
-  return new Intl.DateTimeFormat("fr-FR", { timeZone: TZ, day: "numeric", month: "numeric" }).format(date);
+  return new Intl.DateTimeFormat(locale(), { timeZone: TZ, day: "numeric", month: "numeric" }).format(date);
 }
 
 /* ---------- Calculs métier ---------- */
@@ -124,17 +125,17 @@ export function budgetLevel(progress: number): BudgetLevel {
   return "ok";
 }
 
-export const PERIOD_LABELS: Record<Period, string> = {
+export const PERIOD_LABELS: Record<Period, string> = i18nRecord({
   day: "Aujourd'hui",
   week: "Semaine",
   month: "Mois",
-};
+});
 
-export const PERIOD_BUDGET_LABELS: Record<Period, string> = {
+export const PERIOD_BUDGET_LABELS: Record<Period, string> = i18nRecord({
   day: "Budget du jour",
   week: "Budget de la semaine",
   month: "Budget du mois",
-};
+});
 
 /* ---------- Catégories de dépenses prédéfinies ---------- */
 
@@ -153,6 +154,7 @@ export const EXPENSE_CATEGORIES: Category[] = [
 
 /** Catégories techniques, non proposées dans le sélecteur */
 const HIDDEN_CATEGORIES: Category[] = [{ id: "ecart_caisse", label: "Écart de caisse" }];
+for (const c of [...EXPENSE_CATEGORIES, ...HIDDEN_CATEGORIES]) i18nFields(c, ["label"]);
 
 function findCategory(id: string | null) {
   return [...EXPENSE_CATEGORIES, ...HIDDEN_CATEGORIES].find((c) => c.id === id);

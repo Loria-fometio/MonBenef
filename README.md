@@ -27,6 +27,11 @@ Stack : Next.js 14 (App Router) · TypeScript · Tailwind CSS · Lucide · Supab
 - **Profil** : nom, téléphone/email, déconnexion
 - **Conseils budget par IA** (écran « Mes conseils ») : Claude analyse les montants des 30 derniers jours
   et donne 3-4 conseils concrets. Sans clé API (ou en mode démo), des conseils automatiques sont calculés par règles.
+- **Français et anglais** : sélecteur FR / EN sur l'accueil, la connexion et le profil (choix gardé sur l'appareil,
+  langue du téléphone par défaut). Les conseils IA répondent dans la langue choisie. Traductions dans
+  `src/i18n/en.ts` : la phrase française sert de clé, une phrase non traduite s'affiche en français.
+- **Page d'accueil** de présentation (`/`), connexion et inscription en deux colonnes sur ordinateur
+- **Catégorie « Autre »** : une précision est obligatoire (ex : « Réparation balance ») et s'affiche dans l'historique
 - Icônes Lucide (aucun emoji dans l'interface), fuseau **Africa/Douala**, montants « 23 000 FCFA » sans décimales, interface 100 % en français
 
 ## Démarrer en local

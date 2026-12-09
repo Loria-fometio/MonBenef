@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import Link from "next/link";
 import { AlertTriangle, Bell, CheckCircle2, XCircle } from "lucide-react";
 import type { Budget } from "@/types";
@@ -24,7 +25,7 @@ export function BudgetProgress({ budget, spent, compact = false }: { budget: Bud
         aria-valuenow={progress}
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-label={`${progress} % du budget utilisé`}
+        aria-label={t("{n} % du budget utilisé", { n: progress })}
       >
         <div className={cn("h-full rounded-full transition-all", bar)} style={{ width: `${Math.min(progress, 100)}%` }} />
       </div>
@@ -33,7 +34,7 @@ export function BudgetProgress({ budget, spent, compact = false }: { budget: Bud
           <>
             <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-primary" />
             <span className="text-ink-muted">
-              Il te reste <span className="amount text-ink">{formatFCFA(remaining)}</span> ({progress} % utilisé)
+              {t("Il te reste")} <span className="amount text-ink">{formatFCFA(remaining)}</span> ({progress} {t("% utilisé)")}
             </span>
           </>
         )}
@@ -41,7 +42,7 @@ export function BudgetProgress({ budget, spent, compact = false }: { budget: Bud
           <>
             <AlertTriangle size={18} className="mt-0.5 shrink-0 text-secondary-dark" />
             <span className="font-semibold text-secondary-text">
-              Attention, tu approches de ton budget ! ({progress} %) Il reste {formatFCFA(remaining)}.
+              {t("Attention, tu approches de ton budget ! (")}{progress} {t("%) Il reste")} {formatFCFA(remaining)}.
             </span>
           </>
         )}
@@ -49,14 +50,14 @@ export function BudgetProgress({ budget, spent, compact = false }: { budget: Bud
           <>
             <XCircle size={18} className="mt-0.5 shrink-0 text-danger" />
             <span className="font-semibold text-danger">
-              Budget dépassé de {formatFCFA(-remaining)} ({progress} %)
+              {t("Budget dépassé de")} {formatFCFA(-remaining)} ({progress} %)
             </span>
           </>
         )}
       </div>
       {compact && level !== "ok" && (
         <Link href="/budget" className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-accent">
-          <Bell size={16} /> Voir mon budget
+          <Bell size={16} /> {t("Voir mon budget")}
         </Link>
       )}
     </div>

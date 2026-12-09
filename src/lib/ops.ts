@@ -2,6 +2,7 @@
  * Règles métier des types d'opération : effet sur le bénéfice et sur la caisse.
  * Toute la logique de calcul (tableau de bord, caisse, carnet de crédit) passe par ici.
  */
+import { i18nFields, t } from "@/i18n";
 import type { CustomerBalance, Customer, OpType, Summary, Transaction, Wallet } from "@/types";
 
 export type OpGroup = "vente" | "depense" | "autre";
@@ -36,6 +37,8 @@ export const OPS: Record<OpType, OpInfo> = {
   transfert: { label: "Transfert entre poches", short: "Transfert", profit: 0, cash: 0, group: "autre", help: "Ex : retrait MoMo en espèces. Les frais se notent en dépense.", tone: "gray" },
 };
 
+for (const op of Object.values(OPS)) i18nFields(op, ["label", "short", "help"]);
+
 /** Ordre d'affichage des types derrière « Autre mouvement » */
 export const OTHER_OPS: OpType[] = [
   "vente_credit",
@@ -59,9 +62,10 @@ export const WALLETS: { id: Wallet; label: string; short: string; color: string 
   { id: "momo", label: "MTN MoMo", short: "MoMo", color: "#F5C400" },
   { id: "om", label: "Orange Money", short: "OM", color: "#FF7900" },
 ];
+i18nFields(WALLETS[0], ["label", "short"]);
 
 export function walletLabel(w: Wallet | null | undefined): string {
-  return WALLETS.find((x) => x.id === w)?.label ?? "Espèces";
+  return WALLETS.find((x) => x.id === w)?.label ?? t("Espèces");
 }
 
 /** Les types qui ont une poche (tous sauf vente à crédit et perte) */
@@ -144,7 +148,7 @@ export function customerBalances(customers: Customer[], rows: Transaction[]): Cu
 
 /** Lien WhatsApp avec un message de rappel prérempli */
 export function whatsappReminder(name: string, phone: string | null, owed: string): string {
-  const text = `Bonjour ${name}, j'espère que tu vas bien. Petit rappel : il reste ${owed} à régler pour tes achats. Merci beaucoup !`;
+  const text = t("Bonjour {name}, j'espère que tu vas bien. Petit rappel : il reste {owed} à régler pour tes achats. Merci beaucoup !", { name, owed });
   const digits = (phone ?? "").replace(/[^\d]/g, "");
   const intl = digits.length === 9 ? `237${digits}` : digits;
   return `https://wa.me/${intl}?text=${encodeURIComponent(text)}`;

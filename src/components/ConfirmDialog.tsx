@@ -1,5 +1,7 @@
 "use client";
 
+
+import { t } from "@/i18n";
 export function ConfirmDialog({
   open,
   title,
@@ -25,7 +27,7 @@ export function ConfirmDialog({
         <div className="mt-2 text-base text-ink-muted">{message}</div>
         <div className="mt-5 grid grid-cols-2 gap-3">
           <button className="btn-secondary border border-line" onClick={onCancel} disabled={busy}>
-            Annuler
+            {t("Annuler")}
           </button>
           <button className="btn-danger" onClick={onConfirm} disabled={busy}>
             {confirmLabel}
