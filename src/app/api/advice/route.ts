@@ -135,7 +135,7 @@ export async function POST(req: Request) {
 
   // Vérifie que la demande vient d'une utilisatrice connectée
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const anon = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   if (!url || !anon || !token) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { data: auth } = await createClient(url, anon).auth.getUser(token);

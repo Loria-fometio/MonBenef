@@ -43,19 +43,22 @@ bouton « Voir une démo » avec des données d'exemple). Pratique pour tester l
 
 1. Crée un projet sur https://supabase.com (gratuit).
 2. **SQL Editor** → colle le contenu de `supabase/schema.sql` → **Run**
-   (tables `profiles`, `categories`, `transactions`, `budgets`, RLS, fonction `get_dashboard_summary`).
+   (tables `profiles`, `categories`, `customers`, `transactions`, `budgets`, avec RLS).
 3. **Authentication → Sign In / Providers → Email** : laisse Email activé et **désactive « Confirm email »**.
    Raison : la connexion par téléphone utilise numéro + mot de passe sans SMS ; le numéro est enregistré
    dans Supabase Auth sous la forme `237690123456@tel.monbenef.app` (adresse technique, jamais utilisée pour écrire).
 4. Copie `.env.example` en `.env.local` et renseigne `NEXT_PUBLIC_SUPABASE_URL` et
-   `NEXT_PUBLIC_SUPABASE_ANON_KEY` (Project Settings → API).
+   `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_...`, bouton « Connect » du projet).
+   L'ancien nom `NEXT_PUBLIC_SUPABASE_ANON_KEY` (clé anon) marche aussi. N'utilise jamais la clé
+   `sb_secret_...` / service_role dans l'appli.
 5. `npm run dev` : le bandeau « Mode démo » disparaît, les données vont dans Supabase.
 
 ## Déployer sur Vercel
 
 1. Pousse ce dossier sur un dépôt GitHub.
 2. Sur https://vercel.com → **Add New Project** → importe le dépôt (framework détecté : Next.js).
-3. Ajoute les 2 variables d'environnement `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+3. Ajoute les 2 variables d'environnement `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+   (ou `NEXT_PUBLIC_SUPABASE_ANON_KEY`).
 4. **Deploy**. HTTPS est fourni automatiquement.
 
 ## Activer les conseils IA

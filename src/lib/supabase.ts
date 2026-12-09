@@ -2,7 +2,8 @@ import { createBrowserClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+// Nouveau nom Supabase (sb_publishable_...) ou ancien nom (clé anon)
+const anonKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
 /** Sans clés Supabase, l'appli tourne en mode démo (données sur l'appareil). */
 export const isDemoMode = !url || !anonKey;
