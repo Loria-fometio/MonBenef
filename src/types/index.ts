@@ -26,6 +26,7 @@ export interface Transaction {
   type: OpType;
   amount: number;
   category: string | null;
+  category_detail?: string | null; // précision quand la catégorie est « Autre » (ex : « Réparation balance »)
   description: string | null;
   wallet: Wallet | null; // poche concernée (source pour un transfert)
   to_wallet: Wallet | null; // poche de destination (transfert)
@@ -38,6 +39,7 @@ export interface NewTransaction {
   type: OpType;
   amount: number;
   category?: string | null;
+  category_detail?: string | null;
   description?: string | null;
   wallet?: Wallet | null;
   to_wallet?: Wallet | null;

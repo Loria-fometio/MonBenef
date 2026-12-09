@@ -49,6 +49,7 @@ function validate(t: NewTransaction | TransactionPatch, isNew: boolean) {
     if (!op) throw new UserError("Type d'opération inconnu");
     if (op.needsCustomer && !t.customer_id) throw new UserError("Choisis le client");
     if (op.categories && !t.category) throw new UserError("Choisis une catégorie");
+    if (t.category === "autre" && !t.category_detail?.trim()) throw new UserError("Précise la catégorie « Autre »");
     if ((t as NewTransaction).type === "transfert" && (!t.to_wallet || t.to_wallet === (t.wallet ?? "especes")))
       throw new UserError("Choisis deux poches différentes");
   }
@@ -75,6 +76,7 @@ export function makeStore(b: Backend): Store {
           type: t.type,
           amount: Math.round(t.amount),
           category: op.categories ? t.category ?? null : null,
+          category_detail: op.categories && t.category === "autre" ? t.category_detail?.trim().slice(0, 40) || null : null,
           description: t.description?.trim() || null,
           wallet: op.cash !== 0 || t.type === "transfert" ? t.wallet ?? "especes" : null,
           to_wallet: t.type === "transfert" ? t.to_wallet ?? null : null,
@@ -91,6 +93,8 @@ export function makeStore(b: Backend): Store {
       validate(patch, false);
       const clean: Partial<Transaction> = { ...patch };
       if (patch.description !== undefined) clean.description = patch.description?.trim() || null;
+      if (patch.category !== undefined || patch.category_detail !== undefined)
+        clean.category_detail = patch.category === "autre" || (patch.category === undefined && patch.category_detail) ? patch.category_detail?.trim().slice(0, 40) || null : null;
       if (patch.amount !== undefined) clean.amount = Math.round(patch.amount);
       await b.updateRow(id, clean);
     },

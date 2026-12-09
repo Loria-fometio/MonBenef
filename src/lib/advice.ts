@@ -54,13 +54,13 @@ export function computeStats(transactions: Transaction[], budgets: Budget[], onM
   const depenses = s30.charges + s30.achatsStock;
   const byCat = new Map<string, number>();
   for (const t of inRange) {
-    const key = t.type === "depense" ? t.category ?? "autre" : t.type === "achat_stock" ? "__stock" : t.type === "perte" ? "__perte" : null;
+    const key = t.type === "depense" ? (t.category === "autre" && t.category_detail ? `autre:${t.category_detail}` : t.category ?? "autre") : t.type === "achat_stock" ? "__stock" : t.type === "perte" ? "__perte" : null;
     if (key) byCat.set(key, (byCat.get(key) ?? 0) + t.amount);
   }
   const depensesParCategorie = [...byCat.entries()]
     .sort((a, b) => b[1] - a[1])
     .map(([id, montant]) => ({
-      categorie: id === "__stock" ? "Achats de stock" : id === "__perte" ? "Pertes et invendus" : categoryLabel(id) ?? "Autre",
+      categorie: id === "__stock" ? "Achats de stock" : id === "__perte" ? "Pertes et invendus" : id.startsWith("autre:") ? id.slice(6) : categoryLabel(id) ?? "Autre",
       montant,
       pct: depenses > 0 ? Math.round((montant / depenses) * 100) : 0,
     }));

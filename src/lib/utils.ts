@@ -163,6 +163,12 @@ export function categoryLabel(id: string | null): string | null {
   return findCategory(id)?.label ?? id;
 }
 
+/** Libellé affiché d'une opération : la précision saisie remplace « Autre » */
+export function txCategoryLabel(t: { category: string | null; category_detail?: string | null }): string | null {
+  if (t.category === "autre" && t.category_detail) return t.category_detail;
+  return categoryLabel(t.category);
+}
+
 
 /* ---------- Date d'une opération ---------- */
 

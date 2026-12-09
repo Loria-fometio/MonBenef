@@ -37,6 +37,7 @@ export function TransactionForm({
   const [amount, setAmount] = useState(editing ? String(editing.amount) : "");
   const [categories, setCategories] = useState<string[]>(editing?.category ? [editing.category] : []);
   const [splits, setSplits] = useState<Record<string, string>>({});
+  const [otherDetail, setOtherDetail] = useState(editing?.category_detail ?? "");
   const [description, setDescription] = useState(editing?.description ?? "");
   const [wallet, setWallet] = useState<Wallet>(editing?.wallet ?? "especes");
   const [toWallet, setToWallet] = useState<Wallet>(editing?.to_wallet ?? (editing?.wallet === "especes" ? "momo" : "especes"));
@@ -84,6 +85,9 @@ export function TransactionForm({
     const value = parseAmount(amount);
     if (value === null) return setError("Entre un montant valide");
     if (op.categories && categories.length === 0) return setError("Choisis une catégorie");
+    const hasOther = !!op.categories && categories.includes("autre");
+    if (hasOther && !otherDetail.trim()) return setError("Précise la catégorie « Autre » (ex : réparation, cadeau…)");
+    const detailFor = (c: string | null | undefined) => (c === "autre" ? otherDetail.trim() : null);
     if (op.needsCustomer && !customerId && !newCustomer?.name.trim()) return setError("Choisis le client");
     if (type === "transfert" && wallet === toWallet) return setError("Choisis deux poches différentes");
     const date = selectedDate();
@@ -103,7 +107,8 @@ export function TransactionForm({
 
     let lines: NewTransaction[];
     if (!op.categories || categories.length === 1) {
-      lines = [{ ...base, amount: value, category: op.categories ? categories[0] : null }];
+      const c = op.categories ? categories[0] : null;
+      lines = [{ ...base, amount: value, category: c, category_detail: detailFor(c) }];
     } else {
       // Répartition : la 1re catégorie choisie reçoit le reste
       const [first, ...others] = categories;
@@ -111,7 +116,10 @@ export function TransactionForm({
       if (parts.some((p) => p.amount === null)) return setError("Entre le montant de chaque catégorie");
       const rest = value - parts.reduce((s, p) => s + (p.amount ?? 0), 0);
       if (rest < 1) return setError("La répartition dépasse le montant total");
-      lines = [{ ...base, amount: rest, category: first }, ...parts.map((p) => ({ ...base, amount: p.amount!, category: p.c }))];
+      lines = [
+        { ...base, amount: rest, category: first, category_detail: detailFor(first) },
+        ...parts.map((p) => ({ ...base, amount: p.amount!, category: p.c, category_detail: detailFor(p.c) })),
+      ];
     }
 
     setError(null);
@@ -122,6 +130,7 @@ export function TransactionForm({
         await onUpdate({
           amount: l.amount,
           category: l.category,
+          category_detail: l.category_detail ?? null,
           description: l.description,
           wallet: l.wallet,
           to_wallet: l.to_wallet,
@@ -331,11 +340,31 @@ export function TransactionForm({
               clearError();
             }}
           />
+          {categories.includes("autre") && (
+            <div className="mt-3">
+              <label htmlFor="other-detail" className="label">
+                C&apos;est quoi, « Autre » ? <span className="text-danger">*</span>
+              </label>
+              <input
+                id="other-detail"
+                className="input"
+                maxLength={40}
+                required
+                placeholder="Ex : réparation de la balance, cadeau client"
+                value={otherDetail}
+                onChange={(e) => {
+                  setOtherDetail(e.target.value);
+                  clearError();
+                }}
+              />
+            </div>
+          )}
           {categories.length > 1 && (
             <SplitEditor
               total={parseAmount(amount)}
               categories={categories}
               splits={splits}
+              otherDetail={otherDetail}
               onChange={(c, v) => {
                 setSplits((prev) => ({ ...prev, [c]: v }));
                 clearError();
@@ -468,17 +497,19 @@ function SplitEditor({
   total,
   categories,
   splits,
+  otherDetail,
   onChange,
 }: {
   total: number | null;
   categories: string[];
   splits: Record<string, string>;
+  otherDetail: string;
   onChange: (category: string, value: string) => void;
 }) {
   const [first, ...others] = categories;
   const used = others.reduce((s, c) => s + (parseAmount(splits[c] ?? "") ?? 0), 0);
   const rest = total !== null ? total - used : null;
-  const label = (id: string) => EXPENSE_CATEGORIES.find((c) => c.id === id)?.label ?? id;
+  const label = (id: string) => (id === "autre" && otherDetail.trim()) || (EXPENSE_CATEGORIES.find((c) => c.id === id)?.label ?? id);
 
   return (
     <div className="mt-3 space-y-2 rounded-btn bg-secondary-light/50 p-3">

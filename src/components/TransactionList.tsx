@@ -4,7 +4,7 @@ import { ChevronRight } from "lucide-react";
 import type { Transaction } from "@/types";
 import { OpBadgeIcon } from "@/components/icons";
 import { OPS, walletLabel } from "@/lib/ops";
-import { categoryLabel, cn, formatDateTime, formatFCFA } from "@/lib/utils";
+import { txCategoryLabel, cn, formatDateTime, formatFCFA } from "@/lib/utils";
 
 /** Signe affiché : + argent qui rentre / vente, − argent qui sort / perte, rien pour un transfert */
 function sign(t: Transaction) {
@@ -31,7 +31,7 @@ export function TransactionList({
         const op = OPS[t.type];
         const detail =
           t.type === "depense"
-            ? categoryLabel(t.category)
+            ? txCategoryLabel(t)
             : t.customer_id
               ? customerNames[t.customer_id] ?? "Client"
               : t.type === "transfert"

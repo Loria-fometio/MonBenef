@@ -9,7 +9,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useToast } from "@/components/Providers";
 import { errorMessage, store } from "@/lib/store";
 import { OPS, OUT_TYPES, SALE_TYPES, emptySummary, walletLabel } from "@/lib/ops";
-import { addDays, categoryLabel, cn, dateInputToDate, formatDateTime, formatFCFA, periodRange, toDateInput } from "@/lib/utils";
+import { addDays, txCategoryLabel, cn, dateInputToDate, formatDateTime, formatFCFA, periodRange, toDateInput } from "@/lib/utils";
 
 const PAGE_SIZE = 20;
 type Range = "all" | "day" | "week" | "month" | "custom";
@@ -199,7 +199,7 @@ export default function HistoryPage() {
               <h2 id="op-title" className="amount text-2xl">{formatFCFA(selected.amount)}</h2>
               <p className="mt-1 text-base text-ink-muted">
                 {formatDateTime(selected.occurred_at)}
-                {selected.category && <> · {categoryLabel(selected.category)}</>}
+                {selected.category && <> · {txCategoryLabel(selected)}</>}
                 {selected.customer_id && names[selected.customer_id] && <> · {names[selected.customer_id]}</>}
                 {selected.wallet && (
                   <>

@@ -112,6 +112,7 @@ alter table public.transactions alter column type type varchar(24);
 alter table public.transactions add column if not exists wallet varchar(10);
 alter table public.transactions add column if not exists to_wallet varchar(10);
 alter table public.transactions add column if not exists customer_id uuid references public.customers(id) on delete restrict;
+alter table public.transactions add column if not exists category_detail varchar(40);  -- précision de la catégorie « Autre »
 alter table public.transactions add column if not exists occurred_at timestamptz;
 update public.transactions set occurred_at = created_at where occurred_at is null;
 alter table public.transactions alter column occurred_at set default now();
