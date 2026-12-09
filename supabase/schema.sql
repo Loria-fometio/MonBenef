@@ -1,6 +1,8 @@
 -- =====================================================================
 -- MonBenef : schéma Supabase complet
 -- À exécuter dans Supabase > SQL Editor > New query > Run
+-- Ré-exécutable sans risque : met aussi à jour une base créée avec une ancienne version
+-- (les opérations déjà saisies sont conservées).
 -- =====================================================================
 
 -- ---------- Profils (table "users" du cahier des charges) ----------
@@ -14,8 +16,10 @@ create table if not exists public.profiles (
 
 alter table public.profiles enable row level security;
 
+drop policy if exists "Users can view own profile" on public.profiles;
 create policy "Users can view own profile" on public.profiles
   for select using (auth.uid() = id);
+drop policy if exists "Users can update own profile" on public.profiles;
 create policy "Users can update own profile" on public.profiles
   for update using (auth.uid() = id) with check (auth.uid() = id);
 
@@ -50,7 +54,10 @@ create table if not exists public.categories (
   icon varchar(30) -- nom de l'icône Lucide
 );
 
+alter table public.categories alter column icon type varchar(30);
+
 alter table public.categories enable row level security;
+drop policy if exists "Categories are readable by everyone" on public.categories;
 create policy "Categories are readable by everyone" on public.categories
   for select using (true);
 
@@ -80,6 +87,7 @@ create table if not exists public.customers (
 create index if not exists idx_customers_user on public.customers(user_id, name);
 
 alter table public.customers enable row level security;
+drop policy if exists "Users can manage own customers" on public.customers;
 create policy "Users can manage own customers" on public.customers
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
@@ -88,22 +96,43 @@ create policy "Users can manage own customers" on public.customers
 create table if not exists public.transactions (
   id uuid default gen_random_uuid() primary key,  -- généré par l'appli (saisie hors-ligne)
   user_id uuid references auth.users(id) on delete cascade not null default auth.uid(),
-  type varchar(24) not null check (type in (
-    'vente', 'vente_credit', 'remboursement_client', 'depense', 'achat_stock', 'perte',
-    'retrait_perso', 'apport', 'epargne', 'tontine_recue', 'pret_recu', 'remboursement_pret', 'transfert'
-  )),
+  type varchar(24) not null,  -- liste des types : contrainte transactions_type_check plus bas
   amount numeric(12,0) not null check (amount >= 1),          -- FCFA : pas de centimes
   category varchar(50) references public.categories(id),
   description text check (char_length(description) <= 200),
-  wallet varchar(10) check (wallet in ('especes', 'momo', 'om')),       -- poche (source d'un transfert)
-  to_wallet varchar(10) check (to_wallet in ('especes', 'momo', 'om')), -- destination d'un transfert
+  wallet varchar(10),     -- poche : especes, momo, om (source d'un transfert)
+  to_wallet varchar(10),  -- destination d'un transfert
   customer_id uuid references public.customers(id) on delete restrict,
   occurred_at timestamptz default now() not null,  -- date de l'opération, choisie par l'utilisatrice
-  created_at timestamptz default now() not null,   -- date de saisie
-  constraint depense_has_category check (type <> 'depense' or category is not null),
-  constraint credit_has_customer check (type not in ('vente_credit', 'remboursement_client') or customer_id is not null),
-  constraint transfert_has_wallets check (type <> 'transfert' or (wallet is not null and to_wallet is not null and wallet <> to_wallet))
+  created_at timestamptz default now() not null    -- date de saisie
 );
+
+-- Mise à jour d'une table créée par une ancienne version (MVP : vente / dépense seulement)
+alter table public.transactions alter column type type varchar(24);
+alter table public.transactions add column if not exists wallet varchar(10);
+alter table public.transactions add column if not exists to_wallet varchar(10);
+alter table public.transactions add column if not exists customer_id uuid references public.customers(id) on delete restrict;
+alter table public.transactions add column if not exists occurred_at timestamptz;
+update public.transactions set occurred_at = created_at where occurred_at is null;
+alter table public.transactions alter column occurred_at set default now();
+alter table public.transactions alter column occurred_at set not null;
+
+-- Contraintes (re)créées avec les nouveaux types d'opération
+alter table public.transactions drop constraint if exists transactions_type_check;
+alter table public.transactions drop constraint if exists transactions_wallet_check;
+alter table public.transactions drop constraint if exists transactions_to_wallet_check;
+alter table public.transactions drop constraint if exists depense_has_category;
+alter table public.transactions drop constraint if exists credit_has_customer;
+alter table public.transactions drop constraint if exists transfert_has_wallets;
+alter table public.transactions add constraint transactions_type_check check (type in (
+  'vente', 'vente_credit', 'remboursement_client', 'depense', 'achat_stock', 'perte',
+  'retrait_perso', 'apport', 'epargne', 'tontine_recue', 'pret_recu', 'remboursement_pret', 'transfert'
+));
+alter table public.transactions add constraint transactions_wallet_check check (wallet in ('especes', 'momo', 'om'));
+alter table public.transactions add constraint transactions_to_wallet_check check (to_wallet in ('especes', 'momo', 'om'));
+alter table public.transactions add constraint depense_has_category check (type <> 'depense' or category is not null);
+alter table public.transactions add constraint credit_has_customer check (type not in ('vente_credit', 'remboursement_client') or customer_id is not null);
+alter table public.transactions add constraint transfert_has_wallets check (type <> 'transfert' or (wallet is not null and to_wallet is not null and wallet <> to_wallet));
 
 create index if not exists idx_transactions_user_date on public.transactions(user_id, occurred_at desc);
 create index if not exists idx_transactions_user_type on public.transactions(user_id, type);
@@ -111,12 +140,16 @@ create index if not exists idx_transactions_customer on public.transactions(cust
 
 alter table public.transactions enable row level security;
 
+drop policy if exists "Users can view own transactions" on public.transactions;
 create policy "Users can view own transactions" on public.transactions
   for select using (auth.uid() = user_id);
+drop policy if exists "Users can insert own transactions" on public.transactions;
 create policy "Users can insert own transactions" on public.transactions
   for insert with check (auth.uid() = user_id);
+drop policy if exists "Users can update own transactions" on public.transactions;
 create policy "Users can update own transactions" on public.transactions
   for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "Users can delete own transactions" on public.transactions;
 create policy "Users can delete own transactions" on public.transactions
   for delete using (auth.uid() = user_id);
 
@@ -154,8 +187,12 @@ create table if not exists public.budgets (
 
 alter table public.budgets enable row level security;
 
+drop policy if exists "Users can manage own budgets" on public.budgets;
 create policy "Users can manage own budgets" on public.budgets
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- Ancienne fonction du MVP, plus utilisée
+drop function if exists public.get_dashboard_summary(timestamptz, timestamptz);
 
 -- Note : les totaux (bénéfice, caisse par poche, carnet de crédit) sont calculés par l'appli
 -- à partir des opérations (src/lib/ops.ts), pour que les règles métier restent au même endroit

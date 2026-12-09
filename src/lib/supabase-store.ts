@@ -11,6 +11,8 @@ export function isNetworkError(error: unknown): boolean {
 
 function fail(error: { message: string; code?: string } | null, fallback = "Impossible d'enregistrer. Vérifie ta connexion et réessaie.") {
   if (!error) return;
+  // Détail technique visible dans la console du navigateur (F12) pour le diagnostic
+  console.error("[MonBenef] Erreur Supabase :", error);
   if (isNetworkError(error)) throw new UserError("Pas de connexion internet. Vérifie ton réseau et réessaie.");
   if (error.code === "PGRST301" || /jwt/i.test(error.message)) throw new UserError("Ta session a expiré. Reconnecte-toi.");
   throw new UserError(fallback);
