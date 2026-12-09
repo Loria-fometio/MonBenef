@@ -9,9 +9,10 @@ export function isNetworkError(error: unknown): boolean {
   return m.includes("fetch") || m.includes("network") || m.includes("load failed");
 }
 
-function fail(error: { message: string } | null, fallback = "Impossible d'enregistrer. Vérifie ta connexion et réessaie.") {
+function fail(error: { message: string; code?: string } | null, fallback = "Impossible d'enregistrer. Vérifie ta connexion et réessaie.") {
   if (!error) return;
   if (isNetworkError(error)) throw new UserError("Pas de connexion internet. Vérifie ton réseau et réessaie.");
+  if (error.code === "PGRST301" || /jwt/i.test(error.message)) throw new UserError("Ta session a expiré. Reconnecte-toi.");
   throw new UserError(fallback);
 }
 

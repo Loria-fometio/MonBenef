@@ -13,8 +13,13 @@ Stack : Next.js 14 (App Router) · TypeScript · Tailwind CSS · Lucide · Supab
 - **Caisse par poche** : espèces, MTN MoMo, Orange Money, transferts, et **clôture de journée** (compter la caisse,
   enregistrer l'écart comme ventes non notées ou comme manque)
 - **Date libre** (aujourd'hui, hier, autre date) et **modification** d'une opération
-- **Vente en 2 clics** : bouton « + » → montant → Enregistrer (toast « ✅ Vente de 2 500 FCFA enregistrée »)
-- **Dépense** avec catégorie (matières premières, transport, emballage, équipement, autre)
+- **Hors-ligne** : sans réseau, l'appli s'ouvre (service worker, en production) et on continue à noter.
+  Les opérations attendent sur le téléphone (bandeau « N opérations en attente d'envoi ») et partent
+  dans l'ordre au retour du réseau. Il faut avoir ouvert l'appli une fois avec du réseau. Les budgets
+  ne se modifient qu'en ligne. Code : `src/lib/offline.ts`, `public/sw.js`, `public/manifest.json`
+  (l'appli peut aussi être « ajoutée à l'écran d'accueil »).
+- **Vente en 2 clics** : bouton Vente → montant → Enregistrer (message « C'est noté : Vente de 2 500 FCFA »)
+- **Dépense** répartie sur une ou plusieurs catégories (matières premières, transport, emballage, loyer, ticket, salaire, etc.)
 - **Tableau de bord** : Bénéfice net, Ventes, Dépenses, taux de marge · Aujourd'hui / Semaine (lun-dim) / Mois
 - **Graphique** du bénéfice par jour (7 ou 30 derniers jours), meilleur jour mis en avant
 - **Historique** : filtres type + période (ou dates), total filtré, 20 par page, suppression avec confirmation

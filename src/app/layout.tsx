@@ -8,7 +8,8 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "sw
 export const metadata: Metadata = {
   title: "MonBenef : ton bénéfice, en un clin d'œil",
   description: "Suis tes ventes, tes dépenses et ton bénéfice, sans calcul.",
-  icons: { icon: "/icon.svg" },
+  icons: { icon: "/icon.svg", apple: "/icon.svg" },
+  manifest: "/manifest.json",
 };
 
 export const viewport: Viewport = {

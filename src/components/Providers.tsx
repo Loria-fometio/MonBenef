@@ -54,6 +54,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
     refresh();
   }, [refresh]);
 
+  // Hors-ligne : service worker en production uniquement (pas en dev ni dans l'aperçu)
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_PREVIEW === "1") return;
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }, []);
+
   return (
     <AuthContext.Provider value={{ profile, loading, refresh }}>
       <ToastContext.Provider value={show}>
