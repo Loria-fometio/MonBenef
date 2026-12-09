@@ -48,18 +48,32 @@ bouton « Voir une démo » avec des données d'exemple). Pratique pour tester l
 
 ## Activer les conseils IA
 
-1. Crée une clé sur https://platform.claude.com → **API Keys** (ajoute un moyen de paiement ou des crédits).
-2. Ajoute `ANTHROPIC_API_KEY` dans `.env.local` (local) et dans les variables d'environnement Vercel.
-   Ne la préfixe **jamais** par `NEXT_PUBLIC_` : elle doit rester côté serveur.
-3. Optionnel : `CLAUDE_MODEL` pour choisir le modèle (défaut `claude-opus-5-5`).
+Deux fournisseurs au choix, réglés par variables d'environnement (`.env.local` en local, Vercel en production).
+Ne préfixe **jamais** ces clés par `NEXT_PUBLIC_` : elles doivent rester côté serveur.
+Sans clé, ou si l'IA ne répond pas, l'appli affiche des conseils automatiques calculés par règles.
+
+**Option A : Claude (par défaut, `AI_PROVIDER=anthropic`)**
+1. Crée une clé sur https://platform.claude.com → **API Keys** (paiement à l'usage, indépendant d'un abonnement Claude Pro).
+2. Ajoute `ANTHROPIC_API_KEY`. Optionnel : `CLAUDE_MODEL` (défaut `claude-opus-5-5`).
+
+**Option B : OpenRouter, modèles gratuits (`AI_PROVIDER=openrouter`)**
+1. Crée un compte sur https://openrouter.ai puis une clé dans **Keys**.
+2. Ajoute `AI_PROVIDER=openrouter` et `OPENROUTER_API_KEY`.
+3. Optionnel : `OPENROUTER_MODEL` (défaut `openrouter/free`, qui choisit un modèle gratuit disponible ;
+   tu peux aussi mettre un id précis finissant par `:free`, voir https://openrouter.ai/collections/free-models).
+4. À savoir : les modèles gratuits ont des limites de requêtes basses (quelques dizaines par minute et un
+   plafond par jour, plus élevé si tu as déjà acheté des crédits), leur disponibilité varie, et la qualité
+   des conseils en français est moins régulière. Certains fournisseurs gratuits peuvent conserver les requêtes :
+   vérifie les réglages de confidentialité de ton compte OpenRouter. Seuls des montants agrégés sont envoyés.
 
 Fonctionnement : l'écran calcule les statistiques dans le navigateur, puis appelle `POST /api/advice`
-avec le jeton de session Supabase. La route vérifie la session, valide les chiffres (zod) et appelle Claude
-avec une sortie structurée (résumé + conseils). Seuls des montants agrégés partent vers l'IA : ni nom,
-ni numéro, ni description de transaction. En cas d'erreur, l'appli affiche les conseils automatiques.
+avec le jeton de session Supabase. La route vérifie la session, valide les chiffres (zod), appelle le
+fournisseur choisi avec un format JSON imposé, puis revalide la réponse. Seuls des montants agrégés partent
+vers l'IA : ni nom, ni numéro, ni description de transaction.
 
-Coût indicatif par demande de conseils (~1 000 tokens en entrée, ~1 500 en sortie) :
+Coût indicatif avec Claude par demande (~1 000 tokens en entrée, ~1 500 en sortie) :
 Opus 5.5 ≈ 0,035 $ (~20 FCFA), Sonnet 5.5 ≈ 0,017 $ (~10 FCFA), Haiku 5.5 ≈ 0,001 $ (< 1 FCFA).
+Avec OpenRouter `:free` : 0 $, dans la limite des quotas gratuits.
 Pour la production, pense à limiter le nombre de demandes par utilisatrice et par jour.
 
 ## Structure

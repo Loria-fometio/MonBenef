@@ -1,6 +1,7 @@
 /**
  * POST /api/advice : conseils budget personnalisés générés par Claude.
- * - La clé ANTHROPIC_API_KEY reste côté serveur (jamais envoyée au navigateur).
+ * - Fournisseur choisi par AI_PROVIDER : "anthropic" (Claude, par défaut) ou "openrouter".
+ * - Les clés (ANTHROPIC_API_KEY, OPENROUTER_API_KEY) restent côté serveur.
  * - Seuls des montants agrégés sont envoyés à l'IA (aucun nom, numéro ni description).
  * - L'appel exige une session Supabase valide (jeton envoyé par l'appli).
  */
@@ -8,12 +9,23 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
+import { z } from "zod";
+import type { Advice, Stats } from "@/lib/advice";
 import { AdviceSchema, StatsSchema } from "@/lib/advice-schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const MODEL = process.env.CLAUDE_MODEL || "claude-opus-5-5";
+const PROVIDER = process.env.AI_PROVIDER === "openrouter" ? "openrouter" : "anthropic";
+const CLAUDE_MODEL = process.env.CLAUDE_MODEL || "claude-opus-5-5";
+// "openrouter/free" choisit automatiquement un modèle gratuit disponible
+const OPENROUTER_MODEL = process.env.OPENROUTER_MODEL || "openrouter/free";
+
+class AdviceError extends Error {
+  constructor(public code: string, public status: number) {
+    super(code);
+  }
+}
 
 const SYSTEM = `Tu es le conseiller de MonBenef, une appli pour les petits commerçants du Cameroun (vendeuses de plantains frits, beignets, braises, petits restaurants, revendeurs).
 Tu reçois les chiffres des 30 derniers jours d'un commerce, en FCFA.
@@ -27,10 +39,97 @@ Règles :
 - Si les données sont trop peu nombreuses, dis-le et encourage à tout noter.
 - Ne parle pas de crédit, d'emprunt, d'investissements financiers ni de banque.`;
 
-export async function POST(req: Request) {
-  if (!process.env.ANTHROPIC_API_KEY) {
-    return NextResponse.json({ error: "ai_not_configured" }, { status: 503 });
+function userPrompt(stats: Stats) {
+  return `Voici les chiffres de mon commerce (JSON) :\n${JSON.stringify(stats)}\n\nDonne-moi un résumé et 3 ou 4 conseils.`;
+}
+
+/* ---------- Claude (API Anthropic) ---------- */
+async function adviceFromClaude(stats: Stats): Promise<Advice> {
+  if (!process.env.ANTHROPIC_API_KEY) throw new AdviceError("ai_not_configured", 503);
+  const client = new Anthropic();
+  try {
+    const response = await client.beta.messages.parse({
+      model: CLAUDE_MODEL,
+      max_tokens: 4000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      output_config: { effort: "low", format: betaZodOutputFormat(AdviceSchema) },
+      system: SYSTEM,
+      messages: [{ role: "user", content: userPrompt(stats) }],
+    });
+    if (response.stop_reason === "refusal" || !response.parsed_output) throw new AdviceError("no_advice", 502);
+    return response.parsed_output;
+  } catch (error) {
+    if (error instanceof AdviceError) throw error;
+    if (error instanceof Anthropic.RateLimitError) throw new AdviceError("rate_limited", 429);
+    if (error instanceof Anthropic.AuthenticationError) {
+      console.error("Clé ANTHROPIC_API_KEY invalide");
+      throw new AdviceError("ai_not_configured", 503);
+    }
+    if (error instanceof Anthropic.APIError) console.error(`Erreur API Claude ${error.status}:`, error.message);
+    else console.error(error);
+    throw new AdviceError("ai_error", 502);
   }
+}
+
+/* ---------- OpenRouter (API compatible OpenAI, modèles gratuits possibles) ---------- */
+async function adviceFromOpenRouter(stats: Stats): Promise<Advice> {
+  const key = process.env.OPENROUTER_API_KEY;
+  if (!key) throw new AdviceError("ai_not_configured", 503);
+  const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+      "X-Title": "MonBenef",
+    },
+    body: JSON.stringify({
+      model: OPENROUTER_MODEL,
+      max_tokens: 2000,
+      messages: [
+        { role: "system", content: SYSTEM },
+        { role: "user", content: userPrompt(stats) },
+      ],
+      response_format: {
+        type: "json_schema",
+        json_schema: { name: "conseils", strict: true, schema: z.toJSONSchema(AdviceSchema) },
+      },
+    }),
+    signal: AbortSignal.timeout(45_000),
+  }).catch((e) => {
+    console.error("OpenRouter injoignable", e);
+    throw new AdviceError("ai_error", 502);
+  });
+  if (res.status === 429) throw new AdviceError("rate_limited", 429);
+  if (res.status === 401 || res.status === 402) {
+    console.error(`OpenRouter ${res.status} : clé invalide ou crédits insuffisants`);
+    throw new AdviceError("ai_not_configured", 503);
+  }
+  if (!res.ok) {
+    console.error(`OpenRouter ${res.status}:`, await res.text().catch(() => ""));
+    throw new AdviceError("ai_error", 502);
+  }
+  const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+  const text = data.choices?.[0]?.message?.content ?? "";
+  // Certains modèles gratuits entourent le JSON de texte ou de ```json : on extrait l'objet
+  const json = text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);
+  let parsedJson: unknown = null;
+  try {
+    parsedJson = JSON.parse(json);
+  } catch {
+    /* JSON invalide : traité juste en dessous */
+  }
+  const parsed = AdviceSchema.safeParse(parsedJson);
+  if (!parsed.success) {
+    console.error("Réponse OpenRouter hors format");
+    throw new AdviceError("no_advice", 502);
+  }
+  return parsed.data;
+}
+
+export async function POST(req: Request) {
+  const configured = PROVIDER === "openrouter" ? !!process.env.OPENROUTER_API_KEY : !!process.env.ANTHROPIC_API_KEY;
+  if (!configured) return NextResponse.json({ error: "ai_not_configured" }, { status: 503 });
 
   // Vérifie que la demande vient d'une utilisatrice connectée
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -43,37 +142,11 @@ export async function POST(req: Request) {
   const parsed = StatsSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "bad_request" }, { status: 400 });
 
-  const client = new Anthropic();
   try {
-    const response = await client.beta.messages.parse({
-      model: MODEL,
-      max_tokens: 4000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      output_config: { effort: "low", format: betaZodOutputFormat(AdviceSchema) },
-      system: SYSTEM,
-      messages: [
-        {
-          role: "user",
-          content: `Voici les chiffres de mon commerce (JSON) :\n${JSON.stringify(parsed.data)}\n\nDonne-moi un résumé et 3 ou 4 conseils.`,
-        },
-      ],
-    });
-    if (response.stop_reason === "refusal" || !response.parsed_output) {
-      return NextResponse.json({ error: "no_advice" }, { status: 502 });
-    }
-    return NextResponse.json({ advice: response.parsed_output, model: response.model });
+    const advice = PROVIDER === "openrouter" ? await adviceFromOpenRouter(parsed.data) : await adviceFromClaude(parsed.data);
+    return NextResponse.json({ advice, provider: PROVIDER });
   } catch (error) {
-    if (error instanceof Anthropic.RateLimitError) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
-    if (error instanceof Anthropic.AuthenticationError) {
-      console.error("Clé ANTHROPIC_API_KEY invalide");
-      return NextResponse.json({ error: "ai_not_configured" }, { status: 503 });
-    }
-    if (error instanceof Anthropic.APIError) {
-      console.error(`Erreur API Claude ${error.status}:`, error.message);
-      return NextResponse.json({ error: "ai_error" }, { status: 502 });
-    }
-    console.error(error);
-    return NextResponse.json({ error: "ai_error" }, { status: 502 });
+    const e = error instanceof AdviceError ? error : new AdviceError("ai_error", 502);
+    return NextResponse.json({ error: e.code }, { status: e.status });
   }
 }
