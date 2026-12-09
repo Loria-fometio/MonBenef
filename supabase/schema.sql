@@ -47,7 +47,7 @@ create table if not exists public.categories (
   id varchar(50) primary key,
   name varchar(50) not null,
   type varchar(10) not null check (type in ('depense')),
-  icon varchar(10)
+  icon varchar(30) -- nom de l'icône Lucide
 );
 
 alter table public.categories enable row level security;
@@ -55,28 +55,59 @@ create policy "Categories are readable by everyone" on public.categories
   for select using (true);
 
 insert into public.categories (id, name, type, icon) values
-  ('matieres_premieres', 'Matières premières', 'depense', '🍌'),
-  ('transport', 'Transport', 'depense', '🛵'),
-  ('emballage', 'Emballage', 'depense', '🛍️'),
-  ('equipement', 'Équipement', 'depense', '🍳'),
-  ('autre', 'Autre', 'depense', '📦')
-on conflict (id) do nothing;
+  ('matieres_premieres', 'Matières premières', 'depense', 'wheat'),
+  ('transport', 'Transport', 'depense', 'bike'),
+  ('emballage', 'Emballage', 'depense', 'shopping-bag'),
+  ('loyer', 'Loyer', 'depense', 'store'),
+  ('ticket', 'Ticket du marché', 'depense', 'ticket'),
+  ('salaire', 'Salaire', 'depense', 'user-round'),
+  ('electricite', 'Électricité, eau', 'depense', 'zap'),
+  ('frais', 'Frais MoMo, OM', 'depense', 'smartphone'),
+  ('equipement', 'Équipement', 'depense', 'cooking-pot'),
+  ('autre', 'Autre', 'depense', 'box'),
+  ('ecart_caisse', 'Écart de caisse', 'depense', 'scale')
+on conflict (id) do update set name = excluded.name, icon = excluded.icon;
 
--- ---------- Transactions (ventes et dépenses) ----------
-create table if not exists public.transactions (
+-- ---------- Carnet de crédit : clients ----------
+create table if not exists public.customers (
   id uuid default gen_random_uuid() primary key,
   user_id uuid references auth.users(id) on delete cascade not null default auth.uid(),
-  type varchar(10) check (type in ('vente', 'depense')) not null,
+  name varchar(80) not null check (char_length(trim(name)) > 0),
+  phone varchar(20),
+  created_at timestamptz default now() not null
+);
+
+create index if not exists idx_customers_user on public.customers(user_id, name);
+
+alter table public.customers enable row level security;
+create policy "Users can manage own customers" on public.customers
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- ---------- Opérations (ventes, dépenses, crédit, caisse, tontine…) ----------
+-- Règles de chaque type : voir src/lib/ops.ts (effet sur le bénéfice et sur la caisse).
+create table if not exists public.transactions (
+  id uuid default gen_random_uuid() primary key,  -- généré par l'appli (saisie hors-ligne)
+  user_id uuid references auth.users(id) on delete cascade not null default auth.uid(),
+  type varchar(24) not null check (type in (
+    'vente', 'vente_credit', 'remboursement_client', 'depense', 'achat_stock', 'perte',
+    'retrait_perso', 'apport', 'epargne', 'tontine_recue', 'pret_recu', 'remboursement_pret', 'transfert'
+  )),
   amount numeric(12,0) not null check (amount >= 1),          -- FCFA : pas de centimes
   category varchar(50) references public.categories(id),
   description text check (char_length(description) <= 200),
-  created_at timestamptz default now() not null,
-  -- Catégorie obligatoire pour les dépenses
-  constraint depense_has_category check (type = 'vente' or category is not null)
+  wallet varchar(10) check (wallet in ('especes', 'momo', 'om')),       -- poche (source d'un transfert)
+  to_wallet varchar(10) check (to_wallet in ('especes', 'momo', 'om')), -- destination d'un transfert
+  customer_id uuid references public.customers(id) on delete restrict,
+  occurred_at timestamptz default now() not null,  -- date de l'opération, choisie par l'utilisatrice
+  created_at timestamptz default now() not null,   -- date de saisie
+  constraint depense_has_category check (type <> 'depense' or category is not null),
+  constraint credit_has_customer check (type not in ('vente_credit', 'remboursement_client') or customer_id is not null),
+  constraint transfert_has_wallets check (type <> 'transfert' or (wallet is not null and to_wallet is not null and wallet <> to_wallet))
 );
 
-create index if not exists idx_transactions_user_date on public.transactions(user_id, created_at desc);
+create index if not exists idx_transactions_user_date on public.transactions(user_id, occurred_at desc);
 create index if not exists idx_transactions_user_type on public.transactions(user_id, type);
+create index if not exists idx_transactions_customer on public.transactions(customer_id) where customer_id is not null;
 
 alter table public.transactions enable row level security;
 
@@ -84,9 +115,32 @@ create policy "Users can view own transactions" on public.transactions
   for select using (auth.uid() = user_id);
 create policy "Users can insert own transactions" on public.transactions
   for insert with check (auth.uid() = user_id);
+create policy "Users can update own transactions" on public.transactions
+  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
 create policy "Users can delete own transactions" on public.transactions
   for delete using (auth.uid() = user_id);
--- Pas de policy UPDATE : pas de modification dans le MVP
+
+-- Un client ne peut être lié qu'à une opération de la même utilisatrice
+create or replace function public.check_customer_owner()
+returns trigger
+language plpgsql
+security invoker
+set search_path = public
+as $$
+begin
+  if new.customer_id is not null and not exists (
+    select 1 from public.customers c where c.id = new.customer_id and c.user_id = new.user_id
+  ) then
+    raise exception 'customer does not belong to user';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists transactions_customer_owner on public.transactions;
+create trigger transactions_customer_owner
+  before insert or update on public.transactions
+  for each row execute function public.check_customer_owner();
 
 -- ---------- Budgets (un seul par période et par utilisateur) ----------
 create table if not exists public.budgets (
@@ -103,28 +157,7 @@ alter table public.budgets enable row level security;
 create policy "Users can manage own budgets" on public.budgets
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
--- ---------- RPC : résumé du tableau de bord ----------
--- Différence avec le document de conception : la fonction utilise auth.uid() au lieu
--- d'un paramètre p_user_id (sinon n'importe qui pourrait lire les totaux d'un autre
--- compte), et prend des timestamptz pour respecter le fuseau Africa/Douala calculé
--- côté appli.
-create or replace function public.get_dashboard_summary(p_start timestamptz, p_end timestamptz)
-returns json
-language sql
-stable
-security invoker
-set search_path = public
-as $$
-  select json_build_object(
-    'total_ventes',    coalesce(sum(case when type = 'vente'   then amount end), 0),
-    'total_depenses',  coalesce(sum(case when type = 'depense' then amount end), 0),
-    'benefice',        coalesce(sum(case when type = 'vente' then amount else -amount end), 0),
-    'nb_transactions', count(*)
-  )
-  from public.transactions
-  where user_id = auth.uid()
-    and created_at >= p_start
-    and created_at <  p_end;
-$$;
-
-grant execute on function public.get_dashboard_summary(timestamptz, timestamptz) to authenticated;
+-- Note : les totaux (bénéfice, caisse par poche, carnet de crédit) sont calculés par l'appli
+-- à partir des opérations (src/lib/ops.ts), pour que les règles métier restent au même endroit
+-- et fonctionnent aussi hors-ligne. La fonction get_dashboard_summary du document de conception
+-- n'est donc plus utilisée.

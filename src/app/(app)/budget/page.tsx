@@ -26,7 +26,7 @@ export default function BudgetPage() {
       const entries = await Promise.all(
         (["day", "week", "month"] as Period[]).map(async (p) => {
           const { start, end } = periodRange(p);
-          return [p, (await store.getSummary(start, end)).total_depenses] as const;
+          return [p, ((s) => s.charges + s.achatsStock)(await store.getSummary(start, end))] as const;
         }),
       );
       setBudgets(list);
@@ -57,7 +57,7 @@ export default function BudgetPage() {
     setError(null);
     try {
       await store.saveBudget(period, value);
-      toast(`✅ ${PERIOD_BUDGET_LABELS[period]} : ${formatFCFA(value)}`);
+      toast(`${PERIOD_BUDGET_LABELS[period]} : ${formatFCFA(value)}`);
       await load();
     } catch (err) {
       setError(errorMessage(err));

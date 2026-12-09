@@ -70,7 +70,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
                 t.kind === "error" && "bg-danger",
               )}
             >
-              {t.kind === "success" && !t.message.startsWith("✅") && <CheckCircle2 size={20} className="mt-0.5 shrink-0" />}
+              {t.kind === "success" && <CheckCircle2 size={20} className="mt-0.5 shrink-0" />}
               {t.kind === "warning" && <AlertTriangle size={20} className="mt-0.5 shrink-0" />}
               {t.kind === "error" && <XCircle size={20} className="mt-0.5 shrink-0" />}
               <span>{t.message}</span>

@@ -3,7 +3,8 @@
  * Les schémas de validation (zod) utilisés par la route serveur sont dans advice-schema.ts.
  */
 import type { Budget, Period, Transaction } from "@/types";
-import { EXPENSE_CATEGORIES, addDays, budgetProgress, doualaParts, formatFCFA, periodRange, startOfDay } from "@/lib/utils";
+import { SALE_TYPES, profitEffect, summarize } from "@/lib/ops";
+import { addDays, budgetProgress, categoryLabel, doualaParts, formatFCFA, periodRange, startOfDay } from "@/lib/utils";
 
 /* ---------- Statistiques (aucune donnée personnelle : que des montants) ---------- */
 
@@ -18,6 +19,10 @@ export interface Stats {
   semaineDepenses: number;
   semainePrecedenteBenefice: number;
   semaineBenefice: number;
+  achatsStock: number;
+  retraitsPerso: number;
+  epargne: number;
+  onMeDoit: number;
   depensesParCategorie: { categorie: string; montant: number; pct: number }[];
   beneficeParJourSemaine: { jour: string; beneficeMoyen: number }[];
   budgets: { periode: "jour" | "semaine" | "mois"; plafond: number; depense: number; pct: number }[];
@@ -33,37 +38,39 @@ export interface Advice {
 const WEEKDAYS = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
 const PERIOD_FR: Record<Period, "jour" | "semaine" | "mois"> = { day: "jour", week: "semaine", month: "mois" };
 
-/** Calcule les statistiques des 30 derniers jours à partir des transactions */
-export function computeStats(transactions: Transaction[], budgets: Budget[], now = new Date()): Stats {
+/** Calcule les statistiques des 30 derniers jours à partir des opérations */
+export function computeStats(transactions: Transaction[], budgets: Budget[], onMeDoit = 0, now = new Date()): Stats {
   const jours = 30;
   const start = addDays(startOfDay(now), -(jours - 1));
-  const inRange = transactions.filter((t) => new Date(t.created_at) >= start);
-  const sum = (list: Transaction[], type: "vente" | "depense") =>
-    list.filter((t) => t.type === type).reduce((s, t) => s + t.amount, 0);
-
-  const ventes = sum(inRange, "vente");
-  const depenses = sum(inRange, "depense");
-  const benefice = ventes - depenses;
+  const at = (t: Transaction) => new Date(t.occurred_at);
+  const inRange = transactions.filter((t) => at(t) >= start);
+  const s30 = summarize(inRange);
 
   const week = periodRange("week", now);
   const prevWeekStart = addDays(week.start, -7);
-  const thisWeek = transactions.filter((t) => new Date(t.created_at) >= week.start && new Date(t.created_at) < week.end);
-  const prevWeek = transactions.filter((t) => new Date(t.created_at) >= prevWeekStart && new Date(t.created_at) < week.start);
+  const thisWeek = summarize(transactions.filter((t) => at(t) >= week.start && at(t) < week.end));
+  const prevWeek = summarize(transactions.filter((t) => at(t) >= prevWeekStart && at(t) < week.start));
 
+  const depenses = s30.charges + s30.achatsStock;
   const byCat = new Map<string, number>();
-  for (const t of inRange) if (t.type === "depense") byCat.set(t.category ?? "autre", (byCat.get(t.category ?? "autre") ?? 0) + t.amount);
+  for (const t of inRange) {
+    const key = t.type === "depense" ? t.category ?? "autre" : t.type === "achat_stock" ? "__stock" : t.type === "perte" ? "__perte" : null;
+    if (key) byCat.set(key, (byCat.get(key) ?? 0) + t.amount);
+  }
   const depensesParCategorie = [...byCat.entries()]
     .sort((a, b) => b[1] - a[1])
     .map(([id, montant]) => ({
-      categorie: EXPENSE_CATEGORIES.find((c) => c.id === id)?.label ?? "Autre",
+      categorie: id === "__stock" ? "Achats de stock" : id === "__perte" ? "Pertes et invendus" : categoryLabel(id) ?? "Autre",
       montant,
       pct: depenses > 0 ? Math.round((montant / depenses) * 100) : 0,
     }));
 
   const dayTotals = new Map<string, number>();
   for (const t of inRange) {
-    const key = startOfDay(new Date(t.created_at)).toISOString();
-    dayTotals.set(key, (dayTotals.get(key) ?? 0) + (t.type === "vente" ? t.amount : -t.amount));
+    const effect = profitEffect(t);
+    if (effect === 0 && !SALE_TYPES.includes(t.type)) continue;
+    const key = startOfDay(at(t)).toISOString();
+    dayTotals.set(key, (dayTotals.get(key) ?? 0) + effect);
   }
   const perWeekday = new Map<number, number[]>();
   for (const [key, total] of dayTotals) {
@@ -79,23 +86,26 @@ export function computeStats(transactions: Transaction[], budgets: Budget[], now
 
   const budgetStats = budgets.map((b) => {
     const { start: s, end: e } = periodRange(b.period, now);
-    const depense = transactions
-      .filter((t) => t.type === "depense" && new Date(t.created_at) >= s && new Date(t.created_at) < e)
-      .reduce((acc, t) => acc + t.amount, 0);
+    const p = summarize(transactions.filter((t) => at(t) >= s && at(t) < e));
+    const depense = p.charges + p.achatsStock;
     return { periode: PERIOD_FR[b.period], plafond: b.amount, depense, pct: budgetProgress(depense, b.amount) };
   });
 
   return {
     jours,
     joursActifs: dayTotals.size,
-    ventes,
+    ventes: s30.ventes,
     depenses,
-    benefice,
-    margePct: ventes > 0 ? Math.round((benefice / ventes) * 100) : null,
-    semaineVentes: sum(thisWeek, "vente"),
-    semaineDepenses: sum(thisWeek, "depense"),
-    semaineBenefice: sum(thisWeek, "vente") - sum(thisWeek, "depense"),
-    semainePrecedenteBenefice: sum(prevWeek, "vente") - sum(prevWeek, "depense"),
+    benefice: s30.benefice,
+    margePct: s30.ventes > 0 ? Math.round((s30.benefice / s30.ventes) * 100) : null,
+    semaineVentes: thisWeek.ventes,
+    semaineDepenses: thisWeek.charges + thisWeek.achatsStock,
+    semaineBenefice: thisWeek.benefice,
+    semainePrecedenteBenefice: prevWeek.benefice,
+    achatsStock: s30.achatsStock,
+    retraitsPerso: s30.retraitsPerso,
+    epargne: s30.epargne,
+    onMeDoit,
     depensesParCategorie,
     beneficeParJourSemaine,
     budgets: budgetStats,
@@ -132,6 +142,13 @@ export function ruleBasedAdvice(s: Stats): Advice {
     conseils.push({ titre: "Ta marge est faible", detail: `Tu gardes ${s.margePct} % de ce que tu vends. Une petite hausse de prix (25 ou 50 FCFA par portion) peut beaucoup changer ton bénéfice.`, type: "ventes" });
   } else if (s.margePct !== null) {
     conseils.push({ titre: "Bonne marge, continue", detail: `Tu gardes ${s.margePct} % de ce que tu vends, soit ${f(s.benefice)} de bénéfice en 30 jours. Pense à mettre une partie de côté.`, type: "bravo" });
+  }
+
+  if (s.onMeDoit > 0) {
+    conseils.push({ titre: `On te doit ${f(s.onMeDoit)}`, detail: "Ouvre ton carnet de crédit et envoie un rappel WhatsApp aux clients les plus en retard. Évite de faire un nouveau crédit à ceux qui n'ont pas encore payé.", type: "alerte" });
+  }
+  if (s.ventes > 0 && s.retraitsPerso > s.benefice && s.benefice > 0) {
+    conseils.push({ titre: "Tu prends plus que tu gagnes", detail: `En 30 jours, tu as pris ${f(s.retraitsPerso)} pour la maison pour ${f(s.benefice)} de bénéfice. Le reste vient de ton fonds de commerce : fixe-toi un montant maximum par jour.`, type: "alerte" });
   }
 
   const top = s.depensesParCategorie[0];

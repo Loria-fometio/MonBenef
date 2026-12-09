@@ -1,9 +1,10 @@
 import { isDemoMode } from "@/lib/supabase";
-import { demoStore } from "@/lib/demo-store";
-import { supabaseStore } from "@/lib/supabase-store";
+import { demoBackend } from "@/lib/demo-store";
+import { supabaseBackend } from "@/lib/supabase-store";
+import { makeStore } from "@/lib/store-core";
 import { UserError, type Store } from "@/lib/store-types";
 
-export const store: Store = isDemoMode ? demoStore : supabaseStore;
+export const store: Store = makeStore(isDemoMode ? demoBackend : supabaseBackend);
 export { isDemoMode, UserError };
 export type { DailyPoint } from "@/lib/store-types";
 

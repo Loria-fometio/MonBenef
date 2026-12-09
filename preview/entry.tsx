@@ -11,6 +11,8 @@ import HistoryPage from "@/app/(app)/history/page";
 import BudgetPage from "@/app/(app)/budget/page";
 import ProfilePage from "@/app/(app)/profile/page";
 import AdvicePage from "@/app/(app)/advice/page";
+import CreditPage from "@/app/(app)/credit/page";
+import ClosingPage from "@/app/(app)/closing/page";
 
 const inApp: Record<string, React.ComponentType> = {
   "/dashboard": DashboardPage,
@@ -19,6 +21,8 @@ const inApp: Record<string, React.ComponentType> = {
   "/budget": BudgetPage,
   "/profile": ProfilePage,
   "/advice": AdvicePage,
+  "/credit": CreditPage,
+  "/closing": ClosingPage,
 };
 
 function App() {
@@ -26,7 +30,7 @@ function App() {
   if (path === "/login") return <LoginPage />;
   if (path === "/register") return <RegisterPage />;
   const Page = inApp[path];
-  if (Page) return <AppLayout><Page key={path} /></AppLayout>;
+  if (Page) return <AppLayout><Page key={path + location.hash} /></AppLayout>;
   return <Home />;
 }
 

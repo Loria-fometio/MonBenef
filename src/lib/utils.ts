@@ -139,20 +139,38 @@ export const PERIOD_BUDGET_LABELS: Record<Period, string> = {
 /* ---------- Catégories de dépenses prédéfinies ---------- */
 
 export const EXPENSE_CATEGORIES: Category[] = [
-  { id: "matieres_premieres", label: "Matières premières", emoji: "🍌" },
-  { id: "transport", label: "Transport", emoji: "🛵" },
-  { id: "emballage", label: "Emballage", emoji: "🛍️" },
-  { id: "equipement", label: "Équipement", emoji: "🍳" },
-  { id: "autre", label: "Autre", emoji: "📦" },
+  { id: "matieres_premieres", label: "Matières premières" },
+  { id: "transport", label: "Transport" },
+  { id: "emballage", label: "Emballage" },
+  { id: "loyer", label: "Loyer" },
+  { id: "ticket", label: "Ticket du marché" },
+  { id: "salaire", label: "Salaire" },
+  { id: "electricite", label: "Électricité, eau" },
+  { id: "frais", label: "Frais MoMo, OM" },
+  { id: "equipement", label: "Équipement" },
+  { id: "autre", label: "Autre" },
 ];
+
+/** Catégories techniques, non proposées dans le sélecteur */
+const HIDDEN_CATEGORIES: Category[] = [{ id: "ecart_caisse", label: "Écart de caisse" }];
+
+function findCategory(id: string | null) {
+  return [...EXPENSE_CATEGORIES, ...HIDDEN_CATEGORIES].find((c) => c.id === id);
+}
 
 export function categoryLabel(id: string | null): string | null {
   if (!id) return null;
-  return EXPENSE_CATEGORIES.find((c) => c.id === id)?.label ?? id;
+  return findCategory(id)?.label ?? id;
 }
 
-export function categoryEmoji(id: string | null): string {
-  return EXPENSE_CATEGORIES.find((c) => c.id === id)?.emoji ?? "📦";
+
+/* ---------- Date d'une opération ---------- */
+
+/** Date choisie (minuit Douala) + heure actuelle ; une date passée reçoit l'heure de saisie, plafonnée à maintenant */
+export function occurredAt(day: Date, now = new Date()): string {
+  const timeOfDay = now.getTime() - startOfDay(now).getTime();
+  const at = new Date(startOfDay(day).getTime() + timeOfDay);
+  return (at > now ? now : at).toISOString();
 }
 
 /* ---------- Identifiants (téléphone ou email) ---------- */

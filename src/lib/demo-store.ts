@@ -1,12 +1,11 @@
 /**
  * MODE DÉMO : utilisé uniquement quand Supabase n'est pas configuré.
- * Les données restent dans le navigateur (localStorage) pour permettre de tester l'appli
- * sans backend. En production, c'est supabase-store.ts qui est utilisé.
+ * Les données restent dans le navigateur (localStorage) pour tester l'appli sans serveur.
  */
-import type { Budget, NewTransaction, Period, Profile, Summary, Transaction, TransactionFilters } from "@/types";
+import type { Budget, Customer, OpType, Profile, Transaction, Wallet } from "@/types";
 import { parseIdentifier, validatePassword } from "@/lib/auth";
-import { Credentials, Store, TransactionPage, UserError } from "@/lib/store-types";
-import { groupByDay } from "@/lib/supabase-store";
+import { Credentials, UserError } from "@/lib/store-types";
+import { applyFilters, uid, type Backend } from "@/lib/store-core";
 import { addDays, startOfDay } from "@/lib/utils";
 
 interface DemoUser extends Profile {
@@ -14,33 +13,49 @@ interface DemoUser extends Profile {
   password: string;
 }
 interface DemoDb {
+  version: 2;
   users: DemoUser[];
   transactions: Transaction[];
+  customers: Customer[];
   budgets: Budget[];
   sessionUserId: string | null;
 }
 
 const KEY = "monbenef-demo-v1";
 
+function empty(): DemoDb {
+  return { version: 2, users: [], transactions: [], customers: [], budgets: [], sessionUserId: null };
+}
+
 function load(): DemoDb {
-  if (typeof window === "undefined") return { users: [], transactions: [], budgets: [], sessionUserId: null };
+  if (typeof window === "undefined") return empty();
   try {
     const raw = window.localStorage.getItem(KEY);
-    if (raw) return JSON.parse(raw) as DemoDb;
+    if (raw) {
+      const db = JSON.parse(raw) as Partial<DemoDb> & { transactions: Partial<Transaction>[] };
+      // Migration des données de la première version (vente/dépense uniquement)
+      return {
+        ...empty(),
+        ...db,
+        version: 2,
+        customers: db.customers ?? [],
+        transactions: db.transactions.map((t) => ({
+          ...t,
+          wallet: t.wallet !== undefined ? t.wallet : t.type === "vente" || t.type === "depense" ? "especes" : null,
+          to_wallet: t.to_wallet ?? null,
+          customer_id: t.customer_id ?? null,
+          occurred_at: t.occurred_at ?? t.created_at!,
+        })) as Transaction[],
+      };
+    }
   } catch {
     /* données corrompues : on repart de zéro */
   }
-  return { users: [], transactions: [], budgets: [], sessionUserId: null };
+  return empty();
 }
 
 function save(db: DemoDb) {
   window.localStorage.setItem(KEY, JSON.stringify(db));
-}
-
-function uid() {
-  return typeof crypto !== "undefined" && "randomUUID" in crypto
-    ? crypto.randomUUID()
-    : Math.random().toString(36).slice(2) + Date.now().toString(36);
 }
 
 function currentUserId(db: DemoDb): string {
@@ -48,67 +63,26 @@ function currentUserId(db: DemoDb): string {
   return db.sessionUserId;
 }
 
-function filterTx(db: DemoDb, filters: TransactionFilters) {
-  const userId = currentUserId(db);
-  return db.transactions
-    .filter((t) => t.user_id === userId)
-    .filter((t) => !filters.type || filters.type === "all" || t.type === filters.type)
-    .filter((t) => !filters.start || new Date(t.created_at) >= filters.start)
-    .filter((t) => !filters.end || new Date(t.created_at) < filters.end)
-    .sort((a, b) => b.created_at.localeCompare(a.created_at));
-}
+const pause = () => new Promise((r) => setTimeout(r, 100));
 
-const pause = () => new Promise((r) => setTimeout(r, 120));
+export const demoBackend: Backend = {
+  async userId() {
+    return currentUserId(load());
+  },
 
-/** Génère ~4 semaines d'activité d'une vendeuse de plantains frits */
-function seedTransactions(userId: string): Transaction[] {
-  const out: Transaction[] = [];
-  const today = startOfDay(new Date());
-  const now = Date.now();
-  let seed = 7;
-  const rand = () => {
-    seed = (seed * 16807) % 2147483647;
-    return seed / 2147483647;
-  };
-  const round = (n: number) => Math.round(n / 50) * 50;
-  const push = (day: Date, hour: number, t: Omit<Transaction, "id" | "user_id" | "created_at">) => {
-    const at = new Date(day.getTime() + hour * 3_600_000 + Math.floor(rand() * 50) * 60_000);
-    if (at.getTime() > now) return;
-    out.push({ ...t, id: uid(), user_id: userId, created_at: at.toISOString() });
-  };
-  for (let i = 27; i >= 0; i--) {
-    const day = addDays(today, -i);
-    const weekday = new Date(day.getTime() + 3_600_000).getUTCDay();
-    if (weekday === 0 && rand() < 0.6) continue; // repos certains dimanches
-    const boost = weekday === 3 || weekday === 6 ? 1.35 : 1;
-    push(day, 6, { type: "depense", amount: round(3000 + rand() * 2500), category: "matieres_premieres", description: "Plantains au marché" });
-    if (rand() < 0.5) push(day, 6.5, { type: "depense", amount: round(1000 + rand() * 800), category: "matieres_premieres", description: "Huile de palme" });
-    if (rand() < 0.35) push(day, 7, { type: "depense", amount: 500, category: "transport", description: "Moto-taxi" });
-    if (rand() < 0.2) push(day, 7.2, { type: "depense", amount: round(500 + rand() * 1000), category: "emballage", description: "Sachets et papier" });
-    const sales = 3 + Math.floor(rand() * 3);
-    for (let s = 0; s < sales; s++) {
-      push(day, 9 + s * 2.5, { type: "vente", amount: round((1800 + rand() * 2200) * boost), category: null, description: s === 0 ? "Vente du matin" : null });
-    }
-  }
-  return out;
-}
-
-export const demoStore: Store = {
   async getProfile() {
     const db = load();
     const user = db.users.find((u) => u.id === db.sessionUserId);
-    if (!user) return null;
-    return { id: user.id, name: user.name, email: user.email, phone: user.phone };
+    return user ? { id: user.id, name: user.name, email: user.email, phone: user.phone } : null;
   },
 
-  async signUp({ identifier, password, name }: Credentials & { name: string }) {
+  async signUp({ identifier, password, name }) {
     await pause();
     const parsed = parseIdentifier(identifier);
     validatePassword(password);
     if (!name.trim()) throw new UserError("Entre ton nom.");
     const db = load();
-    if (db.users.some((u) => u.authEmail === parsed.email))
-      throw new UserError("Un compte existe déjà avec ce numéro ou cet email. Connecte-toi.");
+    if (db.users.some((u) => u.authEmail === parsed.email)) throw new UserError("Un compte existe déjà avec ce numéro ou cet email. Connecte-toi.");
     const user: DemoUser = { id: uid(), name: name.trim(), email: parsed.realEmail, phone: parsed.phone, authEmail: parsed.email, password };
     db.users.push(user);
     db.sessionUserId = user.id;
@@ -131,85 +105,65 @@ export const demoStore: Store = {
     save(db);
   },
 
-  async updateName(name: string) {
+  async updateName(name) {
     const db = load();
     const user = db.users.find((u) => u.id === currentUserId(db));
     if (user) user.name = name.trim();
     save(db);
   },
 
-  async addTransaction(t: NewTransaction) {
-    await pause();
-    const db = load();
-    const tx: Transaction = {
-      id: uid(),
-      user_id: currentUserId(db),
-      type: t.type,
-      amount: t.amount,
-      category: t.category ?? null,
-      description: t.description?.trim() || null,
-      created_at: new Date().toISOString(),
-    };
-    db.transactions.push(tx);
-    save(db);
-    return tx;
-  },
-
-  async addTransactions(lines: NewTransaction[]) {
-    await pause();
+  async selectRows(f) {
     const db = load();
     const userId = currentUserId(db);
-    const createdAt = new Date().toISOString();
-    const txs: Transaction[] = lines.map((t) => ({
-      id: uid(),
-      user_id: userId,
-      type: t.type,
-      amount: t.amount,
-      category: t.category ?? null,
-      description: t.description?.trim() || null,
-      created_at: createdAt,
-    }));
-    db.transactions.push(...txs);
-    save(db);
-    return txs;
+    return applyFilters(db.transactions.filter((t) => t.user_id === userId), f);
   },
 
-  async deleteTransaction(id: string) {
+  async getRow(id) {
+    const db = load();
+    return db.transactions.find((t) => t.id === id && t.user_id === currentUserId(db)) ?? null;
+  },
+
+  async insertRows(rows) {
+    await pause();
+    const db = load();
+    db.transactions.push(...rows);
+    save(db);
+  },
+
+  async updateRow(id, patch) {
+    await pause();
+    const db = load();
+    const t = db.transactions.find((x) => x.id === id && x.user_id === currentUserId(db));
+    if (!t) throw new UserError("Opération introuvable.");
+    Object.assign(t, patch);
+    save(db);
+  },
+
+  async deleteRow(id) {
     const db = load();
     const userId = currentUserId(db);
     db.transactions = db.transactions.filter((t) => !(t.id === id && t.user_id === userId));
     save(db);
   },
 
-  async listTransactions(filters, page, pageSize): Promise<TransactionPage> {
-    const all = filterTx(load(), filters);
-    let sumVentes = 0;
-    let sumDepenses = 0;
-    for (const t of all) {
-      if (t.type === "vente") sumVentes += t.amount;
-      else sumDepenses += t.amount;
-    }
-    return { items: all.slice(page * pageSize, (page + 1) * pageSize), total: all.length, sumVentes, sumDepenses };
+  async selectCustomers() {
+    const db = load();
+    const userId = currentUserId(db);
+    return db.customers.filter((c) => c.user_id === userId).sort((a, b) => a.name.localeCompare(b.name));
   },
 
-  async getSummary(start: Date, end: Date): Promise<Summary> {
-    const all = filterTx(load(), { start, end });
-    const total_ventes = all.filter((t) => t.type === "vente").reduce((s, t) => s + t.amount, 0);
-    const total_depenses = all.filter((t) => t.type === "depense").reduce((s, t) => s + t.amount, 0);
-    return { total_ventes, total_depenses, benefice: total_ventes - total_depenses, nb_transactions: all.length };
-  },
-
-  async getDaily(start: Date, days: number) {
-    return groupByDay(filterTx(load(), { start, end: addDays(start, days) }), start, days);
+  async insertCustomer(c) {
+    const db = load();
+    db.customers.push(c);
+    save(db);
   },
 
   async getBudgets() {
     const db = load();
-    const userId = currentUserId(db);
-    return db.budgets.filter((b) => b.user_id === userId);
+    return db.budgets.filter((b) => b.user_id === currentUserId(db));
   },
 
-  async saveBudget(period: Period, amount: number) {
+  async saveBudget(period, amount) {
     const db = load();
     const userId = currentUserId(db);
     const existing = db.budgets.find((b) => b.user_id === userId && b.period === period);
@@ -218,7 +172,7 @@ export const demoStore: Store = {
     save(db);
   },
 
-  async deleteBudget(period: Period) {
+  async deleteBudget(period) {
     const db = load();
     const userId = currentUserId(db);
     db.budgets = db.budgets.filter((b) => !(b.user_id === userId && b.period === period));
@@ -226,16 +180,95 @@ export const demoStore: Store = {
   },
 };
 
-/** Crée (ou rouvre) le compte de démonstration "Maman Brigitte" avec des données d'exemple */
+/* ---------- Données d'exemple : 4 semaines d'une vendeuse de plantains frits ---------- */
+
+function seed(userId: string): { transactions: Transaction[]; customers: Customer[] } {
+  const out: Transaction[] = [];
+  const today = startOfDay(new Date());
+  const now = Date.now();
+  let s = 7;
+  const rand = () => {
+    s = (s * 16807) % 2147483647;
+    return s / 2147483647;
+  };
+  const round = (n: number) => Math.round(n / 50) * 50;
+  const created = new Date(today.getTime() - 28 * 86_400_000).toISOString();
+  const customers: Customer[] = [
+    { id: uid(), user_id: userId, name: "Maman Rose", phone: "677112233", created_at: created },
+    { id: uid(), user_id: userId, name: "M. Ebongue (instituteur)", phone: "699445566", created_at: created },
+    { id: uid(), user_id: userId, name: "Junior, moto-taxi", phone: null, created_at: created },
+  ];
+  const push = (day: Date, hour: number, type: OpType, amount: number, extra: Partial<Transaction> = {}) => {
+    const at = new Date(day.getTime() + hour * 3_600_000 + Math.floor(rand() * 50) * 60_000);
+    if (at.getTime() > now) return;
+    out.push({
+      id: uid(),
+      user_id: userId,
+      type,
+      amount,
+      category: null,
+      description: null,
+      wallet: "especes",
+      to_wallet: null,
+      customer_id: null,
+      occurred_at: at.toISOString(),
+      created_at: at.toISOString(),
+      ...extra,
+    });
+  };
+  push(addDays(today, -27), 6, "apport", 10000, { description: "Fonds de départ" });
+  for (let i = 27; i >= 0; i--) {
+    const day = addDays(today, -i);
+    const weekday = new Date(day.getTime() + 3_600_000).getUTCDay();
+    if (weekday === 0 && rand() < 0.6) {
+      push(day, 15, "epargne", 5000, { description: "Tontine du dimanche" });
+      continue;
+    }
+    const boost = weekday === 3 || weekday === 6 ? 1.35 : 1;
+    if (weekday === 1) push(day, 6, "achat_stock", round(9000 + rand() * 3000), { description: "Régimes de plantains (semaine)" });
+    push(day, 6.2, "depense", round(1500 + rand() * 1500), { category: "matieres_premieres", description: "Huile et charbon" });
+    push(day, 6.5, "depense", 100, { category: "ticket", description: "Ticket du marché" });
+    if (rand() < 0.35) push(day, 7, "depense", 500, { category: "transport", description: "Moto-taxi" });
+    const sales = 3 + Math.floor(rand() * 3);
+    for (let k = 0; k < sales; k++) {
+      const wallet: Wallet = rand() < 0.25 ? "momo" : rand() < 0.12 ? "om" : "especes";
+      push(day, 9 + k * 2.5, "vente", round((1800 + rand() * 2200) * boost), { wallet, description: k === 0 ? "Vente du matin" : null });
+    }
+    if (rand() < 0.3) {
+      const c = customers[Math.floor(rand() * customers.length)];
+      push(day, 12, "vente_credit", round(500 + rand() * 1500), { customer_id: c.id, wallet: null, description: "Portions à crédit" });
+    }
+    push(day, 19, "retrait_perso", round(1500 + rand() * 1500), { description: "Ration de la maison" });
+    if (weekday === 5) push(day, 17, "transfert", 5000, { wallet: "momo", to_wallet: "especes", description: "Retrait MoMo chez l'agent" });
+    if (weekday === 5) push(day, 17.1, "depense", 100, { category: "frais", wallet: "momo", description: "Frais de retrait MoMo" });
+  }
+  // Un remboursement partiel
+  push(addDays(today, -3), 18, "remboursement_client", 1000, { customer_id: customers[1].id, description: "Acompte fin de mois" });
+  return { transactions: out, customers };
+}
+
+/** Crée (ou rouvre) le compte de démonstration « Maman Brigitte » avec des données d'exemple */
 export async function openDemoAccount() {
   const db = load();
   const authEmail = "237690000000@tel.monbenef.app";
   let user = db.users.find((u) => u.authEmail === authEmail);
-  if (!user) {
+  if (user) {
+    // Ancien compte démo (première version) : on régénère des données d'exemple complètes
+    const hasNewTypes = db.transactions.some((t) => t.user_id === user!.id && t.type === "vente_credit");
+    if (!hasNewTypes) {
+      db.transactions = db.transactions.filter((t) => t.user_id !== user!.id);
+      db.customers = db.customers.filter((c) => c.user_id !== user!.id);
+      const data = seed(user.id);
+      db.transactions.push(...data.transactions);
+      db.customers.push(...data.customers);
+    }
+  } else {
     user = { id: uid(), name: "Maman Brigitte", email: null, phone: "237690000000", authEmail, password: "demo123" };
     db.users.push(user);
-    db.transactions.push(...seedTransactions(user.id));
-    db.budgets.push({ id: uid(), user_id: user.id, period: "week", amount: 30000, created_at: new Date().toISOString() });
+    const data = seed(user.id);
+    db.transactions.push(...data.transactions);
+    db.customers.push(...data.customers);
+    db.budgets.push({ id: uid(), user_id: user.id, period: "week", amount: 45000, created_at: new Date().toISOString() });
   }
   db.sessionUserId = user.id;
   save(db);

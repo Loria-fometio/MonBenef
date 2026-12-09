@@ -4,18 +4,18 @@ import { useEffect, useState } from "react";
 
 function parse(): { path: string; params: URLSearchParams } {
   const h = (typeof location !== "undefined" ? location.hash : "").replace(/^#/, "");
-  if (h === "add-depense") return { path: "/add", params: new URLSearchParams("type=depense") };
-  if (h === "add-vente") return { path: "/add", params: new URLSearchParams("type=vente") };
+  if (h.startsWith("add-")) return { path: "/add", params: new URLSearchParams({ type: h.slice(4).replace(/-/g, "_") }) };
+  if (h.startsWith("edit-")) return { path: "/add", params: new URLSearchParams({ id: h.slice(5) }) };
   return { path: "/" + (h || ""), params: new URLSearchParams() };
 }
 
+/** Les ancres ne gardent que lettres, chiffres et tirets : /add?type=vente_credit -> #add-vente-credit */
 export function toHash(href: string): string {
   const [path, query] = href.split("?");
   const name = path.replace(/^\/|\/$/g, "");
-  if (name === "add" && query) {
-    const t = new URLSearchParams(query).get("type");
-    if (t) return `#add-${t}`;
-  }
+  const q = new URLSearchParams(query ?? "");
+  if (name === "add" && q.get("id")) return `#edit-${q.get("id")}`;
+  if (name === "add" && q.get("type")) return `#add-${q.get("type")!.replace(/_/g, "-")}`;
   return name ? `#${name}` : "#";
 }
 
@@ -44,12 +44,13 @@ export function useRoute() {
   return route;
 }
 
+const router = {
+  push: (h: string) => navigate(h),
+  replace: (h: string) => navigate(h, true),
+  back: () => history.back(),
+};
 export function useRouter() {
-  return {
-    push: (h: string) => navigate(h),
-    replace: (h: string) => navigate(h, true),
-    back: () => history.back(),
-  };
+  return router;
 }
 export function usePathname() {
   return useRoute().path;

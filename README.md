@@ -6,6 +6,13 @@ Stack : Next.js 14 (App Router) · TypeScript · Tailwind CSS · Lucide · Supab
 ## Fonctionnalités du MVP
 
 - Inscription / connexion par **numéro camerounais (+237)** ou **email**, mot de passe ≥ 6 caractères, session 7 jours
+- **Types d'opération** : vente, dépense, et derrière « Autre » : vente à crédit, remboursement client, achat de stock,
+  pris pour la maison, apport, tontine/épargne, tontine reçue, prêt reçu, remboursement de prêt, perte, transfert
+  entre poches. Chaque type a sa règle (bénéfice / caisse) dans `src/lib/ops.ts`.
+- **Carnet de crédit** (« On me doit ») : clients, dettes, remboursements partiels, rappel WhatsApp prérempli
+- **Caisse par poche** : espèces, MTN MoMo, Orange Money, transferts, et **clôture de journée** (compter la caisse,
+  enregistrer l'écart comme ventes non notées ou comme manque)
+- **Date libre** (aujourd'hui, hier, autre date) et **modification** d'une opération
 - **Vente en 2 clics** : bouton « + » → montant → Enregistrer (toast « ✅ Vente de 2 500 FCFA enregistrée »)
 - **Dépense** avec catégorie (matières premières, transport, emballage, équipement, autre)
 - **Tableau de bord** : Bénéfice net, Ventes, Dépenses, taux de marge · Aujourd'hui / Semaine (lun-dim) / Mois
@@ -15,7 +22,7 @@ Stack : Next.js 14 (App Router) · TypeScript · Tailwind CSS · Lucide · Supab
 - **Profil** : nom, téléphone/email, déconnexion
 - **Conseils budget par IA** (écran « Mes conseils ») : Claude analyse les montants des 30 derniers jours
   et donne 3-4 conseils concrets. Sans clé API (ou en mode démo), des conseils automatiques sont calculés par règles.
-- Fuseau **Africa/Douala**, montants « 23 000 FCFA » sans décimales, interface 100 % en français
+- Icônes Lucide (aucun emoji dans l'interface), fuseau **Africa/Douala**, montants « 23 000 FCFA » sans décimales, interface 100 % en français
 
 ## Démarrer en local
 

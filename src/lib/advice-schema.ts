@@ -13,6 +13,10 @@ export const StatsSchema = z.object({
   semaineDepenses: z.number().min(0),
   semainePrecedenteBenefice: z.number(),
   semaineBenefice: z.number(),
+  achatsStock: z.number().min(0),
+  retraitsPerso: z.number().min(0),
+  epargne: z.number().min(0),
+  onMeDoit: z.number(),
   depensesParCategorie: z.array(z.object({ categorie: z.string().max(40), montant: z.number().min(0), pct: z.number() })).max(10),
   beneficeParJourSemaine: z.array(z.object({ jour: z.string().max(12), beneficeMoyen: z.number() })).max(7),
   budgets: z

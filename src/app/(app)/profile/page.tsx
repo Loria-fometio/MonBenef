@@ -21,7 +21,7 @@ export default function ProfilePage() {
     try {
       await store.updateName(name);
       await refresh();
-      toast("✅ Nom mis à jour");
+      toast("Nom mis à jour");
     } catch (err) {
       toast(errorMessage(err), "error");
     } finally {

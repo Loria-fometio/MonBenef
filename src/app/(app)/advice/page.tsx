@@ -45,8 +45,8 @@ export default function AdvicePage() {
     setError(null);
     try {
       const start = addDays(startOfDay(new Date()), -37);
-      const [list, budgets] = await Promise.all([store.listTransactions({ start }, 0, 2000), store.getBudgets()]);
-      const s = computeStats(list.items, budgets);
+      const [list, budgets, customers] = await Promise.all([store.listTransactions({ start }, 0, 5000), store.getBudgets(), store.listCustomers()]);
+      const s = computeStats(list.items, budgets, customers.reduce((sum, c) => sum + Math.max(c.owed, 0), 0));
       setStats(s);
       setLoading(false);
 
