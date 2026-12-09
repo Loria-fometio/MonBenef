@@ -15,10 +15,11 @@ export function TransactionForm({
 }: {
   type: TransactionType;
   onTypeChange: (t: TransactionType) => void;
-  onSubmit: (t: NewTransaction) => Promise<void>;
+  onSubmit: (lines: NewTransaction[]) => Promise<void>;
 }) {
   const [amount, setAmount] = useState("");
-  const [category, setCategory] = useState<string | null>(null);
+  const [categories, setCategories] = useState<string[]>([]);
+  const [splits, setSplits] = useState<Record<string, string>>({});
   const [description, setDescription] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -34,11 +35,29 @@ export function TransactionForm({
     e.preventDefault();
     const value = parseAmount(amount);
     if (value === null) return setError("Entre un montant valide");
-    if (!isSale && !category) return setError("Choisis une catégorie");
+    if (!isSale && categories.length === 0) return setError("Choisis une catégorie");
+    let lines: NewTransaction[];
+    const desc = description || null;
+    if (isSale) {
+      lines = [{ type, amount: value, category: null, description: desc }];
+    } else if (categories.length === 1) {
+      lines = [{ type, amount: value, category: categories[0], description: desc }];
+    } else {
+      // Répartition : la 1re catégorie choisie reçoit le reste
+      const [first, ...others] = categories;
+      const parts = others.map((c) => ({ c, amount: parseAmount(splits[c] ?? "") }));
+      if (parts.some((p) => p.amount === null)) return setError("Entre le montant de chaque catégorie");
+      const rest = value - parts.reduce((s, p) => s + (p.amount ?? 0), 0);
+      if (rest < 1) return setError("La répartition dépasse le montant total");
+      lines = [
+        { type, amount: rest, category: first, description: desc },
+        ...parts.map((p) => ({ type, amount: p.amount!, category: p.c, description: desc })),
+      ];
+    }
     setError(null);
     setSaving(true);
     try {
-      await onSubmit({ type, amount: value, category: isSale ? null : category, description: description || null });
+      await onSubmit(lines);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Une erreur est survenue. Réessaie.");
       setSaving(false);
@@ -115,11 +134,15 @@ export function TransactionForm({
 
       {!isSale && (
         <div>
-          <p className="label">Catégorie</p>
-          <CategoryPicker categories={EXPENSE_CATEGORIES} value={category} onSelect={(c) => {
-            setCategory(c);
+          <p className="label">Catégorie (tu peux en choisir plusieurs)</p>
+          <CategoryPicker categories={EXPENSE_CATEGORIES} selected={categories} onToggle={(c) => {
+            setCategories((prev) => (prev.includes(c) ? prev.filter((x) => x !== c) : [...prev, c]));
             setError(null);
           }} />
+          {categories.length > 1 && <SplitEditor total={parseAmount(amount)} categories={categories} splits={splits} onChange={(c, v) => {
+            setSplits((prev) => ({ ...prev, [c]: v }));
+            setError(null);
+          }} />}
         </div>
       )}
 
@@ -148,5 +171,55 @@ export function TransactionForm({
         {saving ? "Enregistrement…" : isSale ? "Enregistrer la vente" : "Enregistrer la dépense"}
       </button>
     </form>
+  );
+}
+
+function SplitEditor({
+  total,
+  categories,
+  splits,
+  onChange,
+}: {
+  total: number | null;
+  categories: string[];
+  splits: Record<string, string>;
+  onChange: (category: string, value: string) => void;
+}) {
+  const [first, ...others] = categories;
+  const used = others.reduce((s, c) => s + (parseAmount(splits[c] ?? "") ?? 0), 0);
+  const rest = total !== null ? total - used : null;
+  const cat = (id: string) => EXPENSE_CATEGORIES.find((c) => c.id === id)!;
+
+  return (
+    <div className="mt-3 space-y-2 rounded-btn bg-secondary-light/50 p-3">
+      <p className="text-sm font-semibold text-secondary-text">Répartition du montant</p>
+      {others.map((id) => (
+        <div key={id} className="flex items-center gap-2">
+          <label htmlFor={`split-${id}`} className="flex flex-1 items-center gap-2 text-base">
+            <span aria-hidden>{cat(id).emoji}</span> {cat(id).label}
+          </label>
+          <input
+            id={`split-${id}`}
+            inputMode="numeric"
+            placeholder="0"
+            value={splits[id] ?? ""}
+            onChange={(e) => onChange(id, e.target.value.replace(/[^\d\s]/g, ""))}
+            className="input h-11 w-32 text-right font-semibold tabular-nums"
+          />
+        </div>
+      ))}
+      <div className="flex items-center gap-2 border-t border-secondary/30 pt-2">
+        <span className="flex flex-1 items-center gap-2 text-base">
+          <span aria-hidden>{cat(first).emoji}</span>
+          <span className="leading-tight">
+            {cat(first).label}
+            <span className="block text-sm text-ink-muted">le reste</span>
+          </span>
+        </span>
+        <span className={cn("amount w-32 whitespace-nowrap pr-4 text-right", rest !== null && rest < 1 ? "text-danger" : "text-ink")}>
+          {rest === null ? "—" : formatFCFA(rest, false)}
+        </span>
+      </div>
+    </div>
   );
 }

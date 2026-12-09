@@ -15,13 +15,18 @@ function AddTransaction() {
   const toast = useToast();
   const [type, setType] = useState<TransactionType>(params.get("type") === "depense" ? "depense" : "vente");
 
-  async function save(t: NewTransaction) {
+  async function save(lines: NewTransaction[]) {
+    const t = lines[0];
+    const total = lines.reduce((s, l) => s + l.amount, 0);
     try {
-      await store.addTransaction(t);
+      await store.addTransactions(lines);
     } catch (e) {
       throw new Error(errorMessage(e));
     }
-    toast(`✅ ${t.type === "vente" ? "Vente" : "Dépense"} de ${formatFCFA(t.amount)} enregistrée`);
+    toast(
+      `✅ ${t.type === "vente" ? "Vente" : "Dépense"} de ${formatFCFA(total)} enregistrée` +
+        (lines.length > 1 ? ` (${lines.length} catégories)` : ""),
+    );
 
     if (t.type === "depense") {
       // Vérifie les budgets : alerte à 80 %, dépassement à 100 %

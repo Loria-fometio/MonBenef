@@ -27,6 +27,8 @@ export interface Store {
   updateName(name: string): Promise<void>;
 
   addTransaction(t: NewTransaction): Promise<Transaction>;
+  /** Enregistre plusieurs lignes d'un coup (dépense répartie sur plusieurs catégories) */
+  addTransactions(lines: NewTransaction[]): Promise<Transaction[]>;
   deleteTransaction(id: string): Promise<void>;
   listTransactions(filters: TransactionFilters, page: number, pageSize: number): Promise<TransactionPage>;
   getSummary(start: Date, end: Date): Promise<Summary>;

@@ -155,6 +155,25 @@ export const demoStore: Store = {
     return tx;
   },
 
+  async addTransactions(lines: NewTransaction[]) {
+    await pause();
+    const db = load();
+    const userId = currentUserId(db);
+    const createdAt = new Date().toISOString();
+    const txs: Transaction[] = lines.map((t) => ({
+      id: uid(),
+      user_id: userId,
+      type: t.type,
+      amount: t.amount,
+      category: t.category ?? null,
+      description: t.description?.trim() || null,
+      created_at: createdAt,
+    }));
+    db.transactions.push(...txs);
+    save(db);
+    return txs;
+  },
+
   async deleteTransaction(id: string) {
     const db = load();
     const userId = currentUserId(db);

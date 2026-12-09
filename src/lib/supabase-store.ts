@@ -99,6 +99,28 @@ export const supabaseStore: Store = {
     return toTransaction(data);
   },
 
+  async addTransactions(lines: NewTransaction[]) {
+    const { data: auth } = await getSupabase().auth.getUser();
+    if (!auth.user) throw new UserError("Ta session a expiré. Reconnecte-toi.");
+    const createdAt = new Date().toISOString();
+    // Un seul insert : tout est enregistré, ou rien
+    const { data, error } = await getSupabase()
+      .from("transactions")
+      .insert(
+        lines.map((t) => ({
+          user_id: auth.user!.id,
+          type: t.type,
+          amount: t.amount,
+          category: t.category ?? null,
+          description: t.description?.trim() || null,
+          created_at: createdAt,
+        })),
+      )
+      .select();
+    fail(error);
+    return (data ?? []).map(toTransaction);
+  },
+
   async deleteTransaction(id: string) {
     const { error } = await getSupabase().from("transactions").delete().eq("id", id);
     fail(error, "Impossible de supprimer. Vérifie ta connexion et réessaie.");
