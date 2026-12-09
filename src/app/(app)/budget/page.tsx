@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, Trash2, Wallet } from "lucide-react";
+import Link from "next/link";
+import { Loader2, Sparkles, Trash2, Wallet } from "lucide-react";
 import type { Budget, Period } from "@/types";
 import { BudgetProgress } from "@/components/BudgetProgress";
 import { PeriodSelector } from "@/components/PeriodSelector";
@@ -124,6 +125,9 @@ export default function BudgetPage() {
             Aucun budget pour l&apos;instant.
           </div>
         )}
+        <Link href="/advice" className="flex items-center justify-center gap-2 py-2 text-base font-semibold text-primary-dark">
+          <Sparkles size={18} /> Quel budget me conseilles-tu ?
+        </Link>
       </section>
     </div>
   );

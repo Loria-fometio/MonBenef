@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, TrendingDown, TrendingUp } from "lucide-react";
+import { ChevronRight, Sparkles, TrendingDown, TrendingUp } from "lucide-react";
 import type { Budget, Period, Summary, Transaction } from "@/types";
 import { DashboardCards } from "@/components/DashboardCards";
 import { PeriodSelector } from "@/components/PeriodSelector";
@@ -84,6 +84,17 @@ export default function DashboardPage() {
           <TrendingDown size={20} /> Dépense
         </Link>
       </div>
+
+      <Link href="/advice" className="card flex items-center gap-3 border border-primary/20 bg-primary-light/40">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-white">
+          <Sparkles size={20} />
+        </span>
+        <span className="flex-1">
+          <span className="block text-base font-semibold">Conseils pour mon budget</span>
+          <span className="block text-sm text-ink-muted">Ce que tes chiffres disent, et quoi faire</span>
+        </span>
+        <ChevronRight size={20} className="text-ink-faint" />
+      </Link>
 
       <section className="card">
         <h2 className="mb-2 text-xl font-semibold">Évolution du bénéfice</h2>

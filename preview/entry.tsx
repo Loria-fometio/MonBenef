@@ -10,6 +10,7 @@ import AddPage from "@/app/(app)/add/page";
 import HistoryPage from "@/app/(app)/history/page";
 import BudgetPage from "@/app/(app)/budget/page";
 import ProfilePage from "@/app/(app)/profile/page";
+import AdvicePage from "@/app/(app)/advice/page";
 
 const inApp: Record<string, React.ComponentType> = {
   "/dashboard": DashboardPage,
@@ -17,6 +18,7 @@ const inApp: Record<string, React.ComponentType> = {
   "/history": HistoryPage,
   "/budget": BudgetPage,
   "/profile": ProfilePage,
+  "/advice": AdvicePage,
 };
 
 function App() {

@@ -13,6 +13,8 @@ Stack : Next.js 14 (App Router) · TypeScript · Tailwind CSS · Lucide · Supab
 - **Historique** : filtres type + période (ou dates), total filtré, 20 par page, suppression avec confirmation
 - **Budget** jour / semaine / mois : barre verte → orange à 80 % → rouge à 100 %, alerte après chaque dépense
 - **Profil** : nom, téléphone/email, déconnexion
+- **Conseils budget par IA** (écran « Mes conseils ») : Claude analyse les montants des 30 derniers jours
+  et donne 3-4 conseils concrets. Sans clé API (ou en mode démo), des conseils automatiques sont calculés par règles.
 - Fuseau **Africa/Douala**, montants « 23 000 FCFA » sans décimales, interface 100 % en français
 
 ## Démarrer en local
@@ -43,6 +45,22 @@ bouton « Voir une démo » avec des données d'exemple). Pratique pour tester l
 2. Sur https://vercel.com → **Add New Project** → importe le dépôt (framework détecté : Next.js).
 3. Ajoute les 2 variables d'environnement `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
 4. **Deploy**. HTTPS est fourni automatiquement.
+
+## Activer les conseils IA
+
+1. Crée une clé sur https://platform.claude.com → **API Keys** (ajoute un moyen de paiement ou des crédits).
+2. Ajoute `ANTHROPIC_API_KEY` dans `.env.local` (local) et dans les variables d'environnement Vercel.
+   Ne la préfixe **jamais** par `NEXT_PUBLIC_` : elle doit rester côté serveur.
+3. Optionnel : `CLAUDE_MODEL` pour choisir le modèle (défaut `claude-opus-5-5`).
+
+Fonctionnement : l'écran calcule les statistiques dans le navigateur, puis appelle `POST /api/advice`
+avec le jeton de session Supabase. La route vérifie la session, valide les chiffres (zod) et appelle Claude
+avec une sortie structurée (résumé + conseils). Seuls des montants agrégés partent vers l'IA : ni nom,
+ni numéro, ni description de transaction. En cas d'erreur, l'appli affiche les conseils automatiques.
+
+Coût indicatif par demande de conseils (~1 000 tokens en entrée, ~1 500 en sortie) :
+Opus 5.5 ≈ 0,035 $ (~20 FCFA), Sonnet 5.5 ≈ 0,017 $ (~10 FCFA), Haiku 5.5 ≈ 0,001 $ (< 1 FCFA).
+Pour la production, pense à limiter le nombre de demandes par utilisatrice et par jour.
 
 ## Structure
 
